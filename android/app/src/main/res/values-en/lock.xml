@@ -1,0 +1,11 @@
+<resources>
+    <string name="lock_title">App lock</string>
+    <string name="lock_password">App password</string>
+    <string name="lock_new">New password (at least 8 characters)</string>
+    <string name="lock_repeat">Repeat new password</string>
+    <string name="lock_bio">System biometrics</string>
+    <string name="lock_wait">Please try again later</string>
+    <string name="lock_invalid">Enter the same password twice, using at least 8 characters</string>
+    <string name="lock_wrong">Incorrect password</string>
+    <string name="lock_error">Verification failed. Please retry.</string>
+</resources>

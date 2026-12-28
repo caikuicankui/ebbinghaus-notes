@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Ebbinghaus Notes</string>
+    <string name="reminder_channel">Study reminders</string>
+    <string name="widget_review">Review queue</string>
+    <string name="widget_progress">Today’s progress</string>
+    <string name="widget_refresh">Open app to refresh</string>
+</resources>
+

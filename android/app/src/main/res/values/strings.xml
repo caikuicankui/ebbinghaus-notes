@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">艾宾浩斯的笔记</string>
+    <string name="reminder_channel">学习提醒</string>
+    <string name="widget_review">待复习</string>
+    <string name="widget_progress">今日完成进度</string>
+    <string name="widget_refresh">打开应用以刷新</string>
+</resources>
+
