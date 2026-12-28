@@ -1,43 +1,50 @@
 # 艾宾浩斯的笔记 · Ebbinghaus Notes
 
-一款支持离线使用的 Android 笔记应用。写下今天学到的内容，应用会安排下一次复习。你可以在首页查看今天的任务，在日历里查看后续安排。
+记下今天学的内容，明天打开首页，就能看到该复习什么。**艾宾浩斯的笔记**是一款把笔记和间隔复习放在一起的 Android 应用。你可以直接重读原文，也可以把容易忘的部分做成卡片或练习题。
 
-**[下载 Android 测试版 APK](https://github.com/caikuicankui/ebbinghaus-notes/releases/download/v0.1.1-test.1/Ebbinghaus-0.1.1-test.1.apk)** · [版本说明与源码](https://github.com/caikuicankui/ebbinghaus-notes/releases/tag/v0.1.1-test.1) · [反馈问题](https://github.com/caikuicankui/ebbinghaus-notes/issues)
+**[下载 Android 测试版 APK](https://github.com/caikuicankui/ebbinghaus-notes/releases/download/v0.1.1-test.1/Ebbinghaus-0.1.1-test.1.apk)**　·　[版本说明](https://github.com/caikuicankui/ebbinghaus-notes/releases/tag/v0.1.1-test.1)　·　[反馈问题](https://github.com/caikuicankui/ebbinghaus-notes/issues)
 
-## 开始试用
+适用于 Android 7.0 及以上。官方版永久免费，无广告、无会员，也不用注册。写笔记、复习和查看学习记录都能离线使用。
 
-1. 在 Android 7.0 或更高版本的手机上下载安装包。已有重要笔记请先备份。测试版采用测试签名，后续版本请从发布页手动下载。
-2. 点「添加」写标题和正文，停笔后自动保存。允许系统通知后，默认在有复习任务的当天上午 9 点提醒。同一知识库当天只发一条汇总提醒。
-3. 新笔记默认在学习日后的第 **1、4、11、25、55 天**复习。完成五次后自动归档。只想记录内容时，开始输入前向右滑，关闭「自动安排复习」。
+## 从一条笔记开始
 
-你还可以使用独立知识库、Markdown 预览、附件、双向链接、知识点拆分和自定义周期。已有笔记和计划保持原样，批量导入默认仅保存。详见[测试范围、安装与构建说明](docs/stage-8/test-apk.md)。
+假设你在 **3 月 1 日**整理了一道错题。在「添加」里写下题目和解法，停笔后会自动保存。按默认计划，应用会安排你在 **3 月 2 日、3 月 5 日、3 月 12 日、3 月 26 日和 4 月 25 日**复习这道题。
 
-笔记保存在本机。分享问题截图前请遮住私人内容，切勿上传个人备份、密码或 API 密钥。
+- **什么时候提醒？** 第一次在学习后的第 1 天，接着从上一次计划日算起，依次间隔 3、7、14、30 天。允许通知后，默认在复习日上午 9 点提醒。同一个知识库当天的任务会合并提醒。
+- **复习完会怎样？** 完成全部五次复习后，这条笔记会自动归档，原文和复习记录仍然保留。以后想看看自己还记不记得，可以从归档里随机抽查。
+- **只想记下来？** 在输入前向右滑打开编辑工具，关闭「自动安排复习」。批量导入的笔记默认也只保存，不会一下子增加很多待办。
 
-## 本地运行
+## 还可以做什么
 
-使用 Flutter 3.50.1 stable（含 Dart 3.14.0）和 Android SDK。此阶段最低 Android 7.0（API 24），编译 API 37，目标 API 36。打开已启动的 Android 模拟器，在项目根目录运行以下 PowerShell 命令。
+| 想做的事 | 可以这样用 |
+| --- | --- |
+| 整理不同科目的资料 | 建立独立知识库，用文件夹、标签、收藏和搜索找回内容。用双向链接串起相关笔记。 |
+| 记录公式、代码和课堂内容 | 用 Markdown 编写和预览笔记，插入数学公式、代码块、图片和音频。 |
+| 把一篇长笔记分开复习 | 拆出知识点，分别安排复习。可选固定周期、自定义周期，或按记忆评分智能调整。 |
+| 检查自己是否记住 | 重读正文，或手动制作正反面卡片、填空题、单选题、多选题和默写题。中途暂停后可以继续。 |
+| 安排学习时间 | 在首页看今天的任务和逾期内容，在日历查看接下来的安排。用番茄钟专注学习，再查看学习报告。 |
+| 搬入已有笔记 | 支持导入 TXT、Markdown、CSV、Excel（XLSX）和 Obsidian 知识库 ZIP。导入前可以预览，也可以导出和备份。 |
 
-```powershell
-flutter doctor -v
-flutter pub get
-flutter devices
-flutter run -d emulator-5554
-```
+## 当前测试版还有哪些限制
 
-如果设备列表中的标识不同，请将最后一行的设备名替换成实际标识。进入个人中心可切换主题和语言。首次安装时可跳过引导，普通偏好保存在设备上。
+以下说明对应可下载的 **v0.1.1-test.1**。
 
-## 检查与调试包
+- **AI 辅助尚未开放。** 设置里已有入口，暂时不能在笔记中自动总结或生成题目。你仍可手动制卡和出题。
+- **桌面小组件和应用锁仍在适配。** 切换知识库或完成复习后，桌面数字可能暂时没有刷新，点组件也可能停在之前的页面。请以应用首页为准。系统生物识别能否使用取决于手机支持情况。
+- **提醒可能延迟。** 部分手机的省电设置会影响通知时间。即使没有开启通知，也可以在首页和日历里查看任务。
+- **暂时需要手动更新。** 应用内检查更新尚未启用，请从 [GitHub 发布页](https://github.com/caikuicankui/ebbinghaus-notes/releases) 下载新版。当前仅提供 Android 版，暂无 iPhone 和电脑客户端。
 
-```powershell
-dart format --output=none --set-exit-if-changed lib test
-flutter analyze
-flutter test
-flutter build apk --debug
-```
+## 笔记保存在什么地方
 
-默认调试 APK 生成到 `build/app/outputs/flutter-apk/app-debug.apk`。开发机首次解析依赖和构建可能需要联网。
+笔记和附件保存在手机本地，没有云同步。换机、卸载或更新测试版前，建议到「我的 → 备份与恢复」导出备份，并把文件保存在应用之外。**普通备份默认未加密**，请妥善保管。
 
-## 开源许可
+遇到问题可以[提交反馈](https://github.com/caikuicankui/ebbinghaus-notes/issues/new)，请写明手机型号、Android 版本和出现问题时的操作。请遮住截图里的私人内容，不要上传备份、密码或密钥。
 
-© 2026 艾宾浩斯的笔记贡献者。本项目代码和项目贡献采用 [MIT 许可](LICENSE)，允许修改、闭源分发及商用。分发副本或实质性部分时，请保留版权和许可声明。Flutter、Material UI、GoRouter、Riverpod、SharedPreferences 等组件保留各自的版权与许可。项目锁定版本见 [pubspec.lock](pubspec.lock)，应用个人中心提供第三方许可入口。
+<details>
+<summary>源码、构建说明和开源许可</summary>
+
+当前测试版使用测试签名。[下载对应源码](https://github.com/caikuicankui/ebbinghaus-notes/releases/download/v0.1.1-test.1/Ebbinghaus-0.1.1-test.1-source.zip) · [查看构建说明](https://github.com/caikuicankui/ebbinghaus-notes/blob/v0.1.1-test.1/docs/stage-8/test-apk.md)
+
+© 2026 艾宾浩斯的笔记贡献者。项目代码及贡献采用 [MIT 许可](LICENSE)，允许修改、再分发和商用。分发副本或实质性部分时，请保留版权及许可声明。第三方组件保留各自的版权和许可，可在应用「我的 → 开源许可证」中查看。
+
+</details>
