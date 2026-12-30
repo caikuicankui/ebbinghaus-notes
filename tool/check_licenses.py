@@ -73,7 +73,7 @@ def check(apk):
     math = paths["flutter_math_fork"] / "lib/katex_fonts"
     for file in [
         sdk / "LICENSE",
-        sdk / "bin/cache/artifacts/material_fonts/materialicons_license.txt",
+        sdk / "bin/cache/artifacts/material_fonts/MaterialIcons_LICENSE.txt",
         math / "LICENSE",
         *(paths["re_highlight"] / "vendor" / name / "LICENSE"
           for name in ("highlight.js", "highlightjs-GN", "highlightjs-vue")),
