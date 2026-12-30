@@ -2,9 +2,11 @@
 
 记下今天学的内容，明天打开首页，就能看到该复习什么。**艾宾浩斯的笔记**是一款把笔记和间隔复习放在一起的 Android 应用。你可以直接重读原文，也可以把容易忘的部分做成卡片或练习题。
 
-**[下载 Android 测试版 APK](https://github.com/caikuicankui/ebbinghaus-notes/releases/download/v0.1.1-test.1/Ebbinghaus-0.1.1-test.1.apk)**　·　[版本说明](https://github.com/caikuicankui/ebbinghaus-notes/releases/tag/v0.1.1-test.1)　·　[反馈问题](https://github.com/caikuicankui/ebbinghaus-notes/issues)
+**[下载 Android 预发布版 v0.1.1-test.6（APK）](https://github.com/caikuicankui/ebbinghaus-notes/releases/download/v0.1.1-test.6/Ebbinghaus-0.1.1-test.6.apk)**　·　[版本说明](https://github.com/caikuicankui/ebbinghaus-notes/releases/tag/v0.1.1-test.6)　·　[反馈问题](https://github.com/caikuicankui/ebbinghaus-notes/issues)
 
 适用于 Android 7.0 及以上。官方版永久免费，无广告、无会员，也不用注册。写笔记、复习和查看学习记录都能离线使用。
+
+**从 test.1 升级**　请先备份笔记，阅读下方的[应用锁变更](#笔记保存在什么地方)，再手动下载上方 APK 并选择更新。旧版不会提示这次预发布更新。
 
 ## 从一条笔记开始
 
@@ -23,16 +25,16 @@
 | 把一篇长笔记分开复习 | 拆出知识点，分别安排复习。可选固定周期、自定义周期，或按记忆评分智能调整。 |
 | 检查自己是否记住 | 重读正文，或手动制作正反面卡片、填空题、单选题、多选题和默写题。中途暂停后可以继续。 |
 | 安排学习时间 | 在首页看今天的任务和逾期内容，在日历查看接下来的安排。用番茄钟专注学习，再查看学习报告。 |
+| 在桌面查看进度 | 添加小组件，查看今天还要复习多少内容，点一下进入应用。 |
+| 把笔记整理成练习 | 在笔记详情里使用可选的 AI 辅助，核对要发送的文字，再决定是否发送。生成的题目是可编辑的文字草稿，需手动加入题库。 |
 | 搬入已有笔记 | 支持导入 TXT、Markdown、CSV、Excel（XLSX）和 Obsidian 知识库 ZIP。导入前可以预览，也可以导出和备份。 |
 
 ## 当前测试版还有哪些限制
 
-以下说明对应可下载的 **v0.1.1-test.1**。
-
-- **AI 辅助尚未开放。** 设置里已有入口，暂时不能在笔记中自动总结或生成题目。你仍可手动制卡和出题。
-- **桌面小组件仍在适配。** 切换知识库或完成复习后，桌面数字可能暂时没有刷新，点组件也可能停在之前的页面。请以应用首页为准。如果点添加没有反应，可在手机设置中检查本应用的「桌面快捷方式」权限。
+- **AI 默认关闭。** 使用时需要配置服务商和密钥，第三方服务可能收费。关闭 AI 也能手动制卡、出题和复习。
+- **单个备份压缩包上限为 32 MiB。** 有大量附件时建议按知识库分别备份，并检查恢复预览。
 - **提醒可能延迟。** 部分手机的省电设置会影响通知时间。即使没有开启通知，也可以在首页和日历里查看任务。
-- **暂时需要手动更新。** 应用内检查更新尚未启用，请从 [GitHub 发布页](https://github.com/caikuicankui/ebbinghaus-notes/releases) 下载新版。当前仅提供 Android 版，暂无 iPhone 和电脑客户端。
+- **目前只提供 Android 版。** 在「我的 → 版本与更新」可以检查新版，自动检查默认关闭，安装需要你确认。暂无 iPhone 和电脑客户端。
 
 ## 笔记保存在什么地方
 
@@ -45,9 +47,7 @@
 <details>
 <summary>源码、构建说明和开源许可</summary>
 
-当前测试版使用测试签名。[下载对应源码](https://github.com/caikuicankui/ebbinghaus-notes/releases/download/v0.1.1-test.1/Ebbinghaus-0.1.1-test.1-source.zip) · [查看构建说明](https://github.com/caikuicankui/ebbinghaus-notes/blob/v0.1.1-test.1/docs/stage-8/test-apk.md)
-
-上方链接指向公开的 0.1.1-test.1。本地候选版 0.1.1-test.6 已修复深色模式下笔记正文难以辨认的问题，改进了大字号布局、读屏操作和长列表加载，并补充第三方许可。详见[版本记录](CHANGELOG.md)和[构建与核验说明](docs/stage-10/README.md)。
+本版沿用测试签名。[下载对应源码](https://github.com/caikuicankui/ebbinghaus-notes/releases/download/v0.1.1-test.6/Ebbinghaus-0.1.1-test.6-source.zip) · [校验清单](https://github.com/caikuicankui/ebbinghaus-notes/releases/download/v0.1.1-test.6/Ebbinghaus-0.1.1-test.6-SHA256SUMS.txt) · [构建与核验说明](docs/stage-10/README.md) · [版本记录](CHANGELOG.md)
 
 [隐私说明](PRIVACY.md) · [第三方许可](THIRD_PARTY_NOTICES.md) · [功能与架构](docs/ARCHITECTURE.md) · [参与贡献](CONTRIBUTING.md)
 
