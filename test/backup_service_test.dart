@@ -3,10 +3,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:ebbinghaus_notes/features/exchange/backup_page.dart';
 import 'package:ebbinghaus_notes/features/exchange/safe_zip.dart';
 import 'package:ebbinghaus_notes/features/library/data/library_impl.dart';
 import 'package:ebbinghaus_notes/features/library/data/library_store.dart';
+import 'package:ebbinghaus_notes/features/settings/display_page.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late Directory dir;
@@ -23,6 +26,43 @@ void main() {
     await store.close();
     await dir.delete(recursive: true);
   });
+  test('普通备份保存显示偏好，缺失和非法选项不会覆盖本机偏好', () async {
+    for (final accent in Accent.values) {
+      final values = <String, Object>{
+        'display.accent': accent.name,
+        'display.size': accent.index % 3,
+        'display.reduced': accent.index.isEven,
+      };
+      SharedPreferences.setMockInitialValues(values);
+      final prefs = await SharedPreferences.getInstance();
+      final settings = backupSettings(prefs, null);
+      expect(settings, values);
+      final preview = await service.preview(
+        await service.export(settings: settings),
+      );
+      expect(preview.settings, values);
+    }
+    final invalid = {
+      'display.accent': 'unknown',
+      'display.size': 3,
+      'display.reduced': 1,
+      'display.extra': true,
+    };
+    for (final entry in invalid.entries) {
+      expect(supportedSetting(entry.key, entry.value), isFalse);
+    }
+    expect(supportedSetting('display.size', -1), isFalse);
+    expect(supportedSetting('display.size', 1.0), isFalse);
+    final rejected = await service.preview(
+      await service.export(settings: invalid),
+    );
+    expect(rejected.settings, isEmpty);
+    final old = await service.preview(
+      await service.export(settings: {'themeMode': 'dark'}),
+    );
+    expect(old.settings, {'themeMode': 'dark'});
+  });
+
   test('multi-vault clone restores private attachments, links, drafts and approved settings', () async {
     final v = await store.vault(first);
     final data = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);

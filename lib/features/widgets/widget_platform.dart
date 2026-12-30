@@ -23,6 +23,7 @@ class WidgetPlatform {
   static void detach() => _channel.setMethodCallHandler(null);
 
   static Future<bool> pin(String kind) async {
+    if (kind != 'home' && kind != 'review') return false;
     try {
       return await _channel.invokeMethod<bool>('pin', kind) ?? false;
     } on MissingPluginException {
@@ -37,13 +38,19 @@ class WidgetPlatform {
 int _generation = 0;
 Future<void> syncWidgets(Future<Catalog> Function() catalog) async {
   final generation = ++_generation;
-  final c = await catalog();
-  final vault = await c.store.vault(c.active);
-  final counts = await vault.schedules.widgetCounts();
-  if (generation != _generation) return;
+  List<Map<String, dynamic>>? counts;
   try {
-    await WidgetPlatform._channel.invokeMethod<void>('sync', counts);
-  } on MissingPluginException {
-    return;
+    final c = await catalog();
+    final vault = await c.store.vault(c.active);
+    counts = await vault.schedules.widgetCounts();
+  } finally {
+    // 读取失败时清空旧库缓存并显示刷新提示。空列表明确表示当前库没有任务。
+    if (generation == _generation) {
+      try {
+        await WidgetPlatform._channel.invokeMethod<void>('sync', counts);
+      } on MissingPluginException {
+        // 非 Android 环境无需刷新桌面。
+      }
+    }
   }
 }

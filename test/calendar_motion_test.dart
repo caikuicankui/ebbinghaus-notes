@@ -31,7 +31,10 @@ class _Sessions extends Fake implements SessionStore {
 
 class _Schedules extends Fake implements ScheduleStore {
   @override
-  Future<List<ScheduleRow>> tasksForDay(String day) async => [
+  Future<List<ScheduleRow>> tasksForDay(
+    String day, {
+    bool includeSnapshot = true,
+  }) async => [
     for (final done in [false, true])
       {
         'id': done ? '2' : '1',
@@ -42,7 +45,11 @@ class _Schedules extends Fake implements ScheduleStore {
       },
   ];
   @override
-  Future<List<ScheduleRow>> plans({String? noteId, String? itemId}) async => [];
+  Future<List<ScheduleRow>> plans({
+    String? noteId,
+    String? itemId,
+    bool includeSnapshot = true,
+  }) async => [];
   @override
   Future<int> newNotes(String day) async => 0;
 }

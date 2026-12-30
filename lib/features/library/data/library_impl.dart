@@ -282,7 +282,7 @@ class _Vault implements VaultStore {
   @override
   late final FocusStore focus = _Focus(this);
   @override
-  late final ScheduleStore schedules = _Schedules(this);
+  late final _Schedules schedules = _Schedules(this);
   @override
   final String id;
   @override
@@ -349,6 +349,7 @@ class _Vault implements VaultStore {
     String sort = 'updated',
     int limit = 100,
     int offset = 0,
+    bool previewOnly = false,
   }) async {
     final clauses = [
       trash ? 'trashedAt IS NOT NULL' : 'trashedAt IS NULL',
@@ -365,8 +366,12 @@ class _Vault implements VaultStore {
       'created' => 'createdAt DESC',
       _ => 'updatedAt DESC',
     };
-    return (await db.rows(
-      'SELECT * FROM notes WHERE ${clauses.join(" AND ")} ORDER BY $order,id LIMIT ? OFFSET ?',
+    // 列表不把长文全部搬到界面线程。含附件的笔记保留原文以查找末尾的封面。
+    const preview = '''id,title,updatedAt,favorite,
+      CASE WHEN EXISTS(SELECT 1 FROM refs WHERE refs.noteId=notes.id)
+        THEN body ELSE substr(body,1,512) END AS excerpt''';
+    final rows = await db.rows(
+      'SELECT ${previewOnly ? preview : "*"} FROM notes WHERE ${clauses.join(" AND ")} ORDER BY $order,id LIMIT ? OFFSET ?',
       [
         ?folderId,
         ?tag,
@@ -376,7 +381,14 @@ class _Vault implements VaultStore {
         limit,
         offset,
       ],
-    )).map(_note).toList();
+    );
+    if (previewOnly) {
+      for (final row in rows) {
+        row['favorite'] = row['favorite'] == 1;
+      }
+      return rows;
+    }
+    return rows.map(_note).toList();
   }
 
   @override
@@ -679,24 +691,34 @@ class _Vault implements VaultStore {
       if (mime == null) throw FormatException('unsupported media');
       final digest = (await sha256.bind(temp.openRead()).single).toString();
       await media.create(recursive: true);
-      await temp.rename(file.path);
-      await db.transaction(() async {
-        await db.customStatement('INSERT OR IGNORE INTO drafts VALUES(?,?)', [
-          draftKey,
-          '{}',
-        ]);
-        await db.customStatement('INSERT INTO attachments VALUES(?,?,?,?,?)', [
-          key,
-          p.basename(name),
-          mime,
-          size,
-          digest,
-        ]);
-        await db.customStatement('INSERT INTO draft_refs VALUES(?,?)', [
-          draftKey,
-          key,
-        ]);
-      });
+      try {
+        await db.transaction(() async {
+          await db.customStatement('INSERT OR IGNORE INTO drafts VALUES(?,?)', [
+            draftKey,
+            '{}',
+          ]);
+          await db.customStatement(
+            'INSERT INTO attachments VALUES(?,?,?,?,?)',
+            [key, p.basename(name), mime, size, digest],
+          );
+          await db.customStatement('INSERT INTO draft_refs VALUES(?,?)', [
+            draftKey,
+            key,
+          ]);
+          // 登记成功才移动文件，移动失败则让事务回滚。
+          await temp.rename(file.path);
+        });
+      } catch (_) {
+        // 移动后提交也可能失败。只清除确认未登记的文件，无法核实时由启动恢复处理。
+        try {
+          if (await file.exists() && await attachment(key) == null) {
+            await file.delete();
+          }
+        } catch (_) {
+          // 保留原始导入错误。
+        }
+        rethrow;
+      }
       return (await attachment(key))!;
     } finally {
       if (await temp.exists()) await temp.delete();

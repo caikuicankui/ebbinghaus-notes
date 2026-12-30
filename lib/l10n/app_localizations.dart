@@ -255,36 +255,6 @@ abstract class AppLocalizations {
   /// **'取消收藏'**
   String get kbUnfavorite;
 
-  /// No description provided for @lockTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'应用锁'**
-  String get lockTitle;
-
-  /// No description provided for @lockUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'应用锁暂不可用'**
-  String get lockUnavailable;
-
-  /// No description provided for @lockDescription.
-  ///
-  /// In zh, this message translates to:
-  /// **'打开应用时验证身份。'**
-  String get lockDescription;
-
-  /// No description provided for @lockChange.
-  ///
-  /// In zh, this message translates to:
-  /// **'修改密码'**
-  String get lockChange;
-
-  /// No description provided for @lockBio.
-  ///
-  /// In zh, this message translates to:
-  /// **'生物识别解锁'**
-  String get lockBio;
-
   /// No description provided for @widgetSettings.
   ///
   /// In zh, this message translates to:
@@ -300,14 +270,8 @@ abstract class AppLocalizations {
   /// No description provided for @widgetHelp.
   ///
   /// In zh, this message translates to:
-  /// **'长按桌面并选择“小组件”，即可添加任一组件。'**
+  /// **'长按桌面，选择「小组件」即可添加。如果点上方选项没有反应，请在系统设置中检查本应用的「桌面快捷方式」权限。'**
   String get widgetHelp;
-
-  /// No description provided for @stageLock.
-  ///
-  /// In zh, this message translates to:
-  /// **'应用锁'**
-  String get stageLock;
 
   /// No description provided for @stageAi.
   ///
@@ -320,6 +284,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'版本与更新'**
   String get upTitle;
+
+  /// No description provided for @privacyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐私说明'**
+  String get privacyTitle;
+
+  /// No description provided for @privacyLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔记、附件和复习记录保存在本机。无需注册，离线也可以记笔记和复习。'**
+  String get privacyLocal;
+
+  /// No description provided for @privacySharing.
+  ///
+  /// In zh, this message translates to:
+  /// **'普通备份未加密，可能包含私人笔记和附件，请妥善保管。系统通知和桌面小组件只展示通用提示或计数。'**
+  String get privacySharing;
+
+  /// No description provided for @privacyNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动检查更新和 AI 默认关闭。手动检查或开启自动检查后，应用会向 GitHub 查询公开版本，不发送笔记。只有你逐次确认后，才会向你设置的 AI 服务发送所选文字和指令，可能产生第三方费用。'**
+  String get privacyNetwork;
 
   /// No description provided for @upInstalled.
   ///

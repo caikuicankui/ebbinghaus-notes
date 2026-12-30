@@ -13,11 +13,16 @@ import 'release_check.dart';
 const _autoKey = 'updates.automatic';
 const _lastKey = 'updates.lastAttempt';
 final latestRelease = ValueNotifier<PublishedRelease?>(null);
+typedef ReleaseLookup = Future<PublishedRelease?> Function(String, String);
 Future<String> installedVersion() async =>
     (await const MethodChannel('ebbinghaus/version')
         .invokeMethod<String>('installed'))!;
 
-Future<void> autoCheckUpdates(SharedPreferences prefs, DateTime now) async {
+Future<void> autoCheckUpdates(
+  SharedPreferences prefs,
+  DateTime now, {
+  ReleaseLookup lookup = fetchRelease,
+}) async {
   if (!validRepository(officialRepository) || prefs.getBool(_autoKey) != true) {
     return;
   }
@@ -29,18 +34,18 @@ Future<void> autoCheckUpdates(SharedPreferences prefs, DateTime now) async {
     return;
   }
   try {
-    await prefs.setInt(_lastKey, now.millisecondsSinceEpoch);
-    latestRelease.value = await fetchRelease(
-      officialRepository,
-      await installedVersion(),
-    );
+    if (!await prefs.setInt(_lastKey, now.millisecondsSinceEpoch)) return;
+    final version = await installedVersion();
+    if (prefs.getBool(_autoKey) != true) return;
+    latestRelease.value = await lookup(officialRepository, version);
   } catch (_) {
     // 后台检查失败不打断离线学习，用户可随时手动重试。
   }
 }
 
 class UpdatePage extends ConsumerStatefulWidget {
-  const UpdatePage({super.key});
+  const UpdatePage({super.key, this.lookup = fetchRelease});
+  final ReleaseLookup lookup;
   @override
   ConsumerState<UpdatePage> createState() => _UpdatePageState();
 }
@@ -61,6 +66,7 @@ class _UpdatePageState extends ConsumerState<UpdatePage> {
   }
 
   Future<void> check() async {
+    if (busy) return;
     setState(() {
       busy = true;
       failed = false;
@@ -68,7 +74,7 @@ class _UpdatePageState extends ConsumerState<UpdatePage> {
     });
     try {
       final version = await installedVersion();
-      final release = await fetchRelease(officialRepository, version);
+      final release = await widget.lookup(officialRepository, version);
       latestRelease.value = release;
       if (mounted) {
         setState(() {
@@ -131,10 +137,25 @@ class _UpdatePageState extends ConsumerState<UpdatePage> {
                 onChanged: !configured
                     ? null
                     : (value) async {
-                        await prefs.setBool(_autoKey, value);
+                        try {
+                          if (!await prefs.setBool(_autoKey, value)) {
+                            throw StateError('save');
+                          }
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(l.saveError)),
+                            );
+                          }
+                          return;
+                        }
                         if (mounted) setState(() {});
                         if (value) {
-                          await autoCheckUpdates(prefs, DateTime.now());
+                          await autoCheckUpdates(
+                            prefs,
+                            DateTime.now(),
+                            lookup: widget.lookup,
+                          );
                         }
                       },
               ),
@@ -149,7 +170,9 @@ class _UpdatePageState extends ConsumerState<UpdatePage> {
           ValueListenableBuilder<PublishedRelease?>(
             valueListenable: latestRelease,
             builder: (context, release, _) {
-              if (release == null) return const SizedBox.shrink();
+              if (release == null || failed || busy) {
+                return const SizedBox.shrink();
+              }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -157,7 +180,7 @@ class _UpdatePageState extends ConsumerState<UpdatePage> {
                     title: Text(release.newer ? l.upNew : l.upCurrent),
                     subtitle: Text(release.tag),
                   ),
-                  SelectableText(release.notes),
+                  if (release.notes.isNotEmpty) SelectableText(release.notes),
                   if (release.newer && release.apks.isEmpty)
                     Text(l.upMissingApk),
                   if (release.newer)

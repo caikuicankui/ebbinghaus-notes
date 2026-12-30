@@ -29,13 +29,23 @@ class _Schedules extends Fake implements ScheduleStore {
   _Schedules(this.key);
   final String key;
   @override
-  Future<List<ScheduleRow>> tasksForDay(String day) => tasks();
+  Future<List<ScheduleRow>> tasksForDay(
+    String day, {
+    bool includeSnapshot = true,
+  }) => tasks();
   @override
   Future<int> newNotes(String day) async => 0;
   @override
-  Future<List<ScheduleRow>> plans({String? noteId, String? itemId}) async => [];
+  Future<List<ScheduleRow>> plans({
+    String? noteId,
+    String? itemId,
+    bool includeSnapshot = true,
+  }) async => [];
   @override
-  Future<List<ScheduleRow>> tasks({String? planId}) async => [
+  Future<List<ScheduleRow>> tasks({
+    String? planId,
+    bool includeSnapshot = true,
+  }) async => [
     {
       'id': 't1',
       'settings': {'policy': 'keep'},

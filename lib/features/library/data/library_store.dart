@@ -47,6 +47,8 @@ abstract class VaultStore {
     String sort = 'updated',
     int limit = 100,
     int offset = 0,
+    // 列表只返回标题、摘要、收藏及更新时间；编辑和导出保持完整行。
+    bool previewOnly = false,
   });
   Future<Row?> note(String id);
   Future<String> saveNote(Row fields, {String? draftKey});

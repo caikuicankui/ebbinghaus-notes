@@ -11,7 +11,11 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
 @Suppress("DEPRECATION")
-internal class ExchangeBridge(private val activity: Activity, messenger: BinaryMessenger) {
+internal class ExchangeBridge(
+    private val activity: Activity,
+    messenger: BinaryMessenger,
+    private val canOpen: () -> Boolean
+) {
     private val channel = MethodChannel(messenger, "ebbinghaus/exchange")
     private val resolver = activity.contentResolver
     private val io = Executors.newSingleThreadExecutor()
@@ -133,8 +137,8 @@ internal class ExchangeBridge(private val activity: Activity, messenger: BinaryM
         drain()
     }
 
-    private fun drain() {
-        if (!listening || importing) return
+    fun drain() {
+        if (!listening || importing || !canOpen()) return
         if (dropped) { dropped = false; channel.invokeMethod("shareError", null) }
         val next = shares.removeFirstOrNull() ?: return
         importing = true
@@ -142,10 +146,14 @@ internal class ExchangeBridge(private val activity: Activity, messenger: BinaryM
             val result = runCatching { read(next, true) }
             activity.runOnUiThread {
                 importing = false
-                if (listening) {
-                    result.fold({ channel.invokeMethod("share", it) }, { channel.invokeMethod("shareError", null) })
-                    drain()
+                if (!listening) return@runOnUiThread
+                if (!canOpen()) {
+                    // 读取期间进入后台时，保留原始分享请求，回到前台后再处理。
+                    shares.addFirst(next)
+                    return@runOnUiThread
                 }
+                result.fold({ channel.invokeMethod("share", it) }, { channel.invokeMethod("shareError", null) })
+                drain()
             }
         }
     }

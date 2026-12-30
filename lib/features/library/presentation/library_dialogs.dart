@@ -193,7 +193,9 @@ class _FolderState extends State<FolderPage> {
           if (s.hasError) {
             return Center(
               child: TextButton(
-                onPressed: () => setState(() => data = widget.vault.folders()),
+                onPressed: () => setState(() {
+                  data = widget.vault.folders();
+                }),
                 child: Text(l.retry),
               ),
             );

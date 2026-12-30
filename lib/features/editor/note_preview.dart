@@ -33,14 +33,14 @@ class NotePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
     return MarkdownBody(
       data: body,
+      styleSheet: _previewStyle(theme),
       extensionSet: md.ExtensionSet.gitHubFlavored,
       inlineSyntaxes: [_Formula()],
       builders: {'formula': _FormulaBuilder()},
-      syntaxHighlighter: _Highlighter(
-        Theme.of(context).brightness == Brightness.dark,
-      ),
+      syntaxHighlighter: _Highlighter(theme.brightness == Brightness.dark),
       imageBuilder: (uri, _, alt) {
         if (uri.scheme != 'attachment') {
           return Text(
@@ -70,6 +70,44 @@ class NotePreview extends StatelessWidget {
       },
     );
   }
+}
+
+// Markdown 组件使用 Flutter 内置 Material 主题，无法自动读取应用的
+// material_ui 主题。显式传入当前页面的排版和颜色，避免暗色背景配上深色文字。
+MarkdownStyleSheet _previewStyle(ThemeData theme) {
+  final text = theme.textTheme;
+  final colors = theme.colorScheme;
+  final paragraph = text.bodyMedium!;
+  final block = colors.surfaceContainerHigh;
+  return MarkdownStyleSheet(
+    p: paragraph,
+    h1: text.headlineSmall,
+    h2: text.titleLarge,
+    h3: text.titleMedium,
+    h4: text.bodyLarge,
+    h5: text.bodyLarge,
+    h6: text.bodyLarge,
+    a: TextStyle(color: colors.primary, decoration: TextDecoration.underline),
+    listBullet: paragraph,
+    checkbox: paragraph.copyWith(color: colors.primary),
+    img: paragraph,
+    tableHead: paragraph.copyWith(fontWeight: FontWeight.w600),
+    tableBody: paragraph,
+    tableBorder: TableBorder.all(color: colors.outlineVariant),
+    blockquote: paragraph,
+    blockquoteDecoration: BoxDecoration(
+      color: block,
+      border: Border(left: BorderSide(color: colors.primary, width: 3)),
+    ),
+    code: paragraph.copyWith(fontFamily: 'monospace', backgroundColor: block),
+    codeblockDecoration: BoxDecoration(
+      color: block,
+      borderRadius: BorderRadius.circular(6),
+    ),
+    horizontalRuleDecoration: BoxDecoration(
+      border: Border(top: BorderSide(color: colors.outlineVariant)),
+    ),
+  );
 }
 
 class _Formula extends md.InlineSyntax {

@@ -85,6 +85,20 @@ Future<_Vault> _open(
 }
 
 void main() {
+  testWidgets('读屏可以区分有内容的标题和正文，并识别编辑器操作', (tester) async {
+    await _open(tester);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.first, '常量');
+    await tester.enterText(fields.last, '不会改变的值');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(fields.first).label, '标题');
+    expect(tester.getSemantics(fields.last).label, '正文');
+    expect(tester.getSemantics(fields.first).value, '常量');
+    expect(tester.getSemantics(fields.last).value, '不会改变的值');
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  });
+
   testWidgets('先写标题再写正文只自动排一次，新建另一篇获得独立计划', (tester) async {
     final vault = await _open(tester);
     final plans = vault.schedules.plansCreated;

@@ -5,6 +5,7 @@ import 'dart:typed_data' show BytesBuilder;
 import 'package:flutter/services.dart';
 
 const aiChannel = MethodChannel('ebbinghaus/ai');
+const aiMaxChars = 64000;
 
 class AiConfig {
   const AiConfig(this.enabled, this.endpoint, this.model);
@@ -51,7 +52,7 @@ class CompatibleAi implements AiProvider {
   ) async {
     if (!config.enabled ||
         selection.trim().isEmpty ||
-        selection.length > 64000) {
+        selection.length > aiMaxChars) {
       throw const FormatException();
     }
     final uri = config.uri;
@@ -90,7 +91,9 @@ class CompatibleAi implements AiProvider {
       final value = jsonDecode(
         utf8.decode(bytes.takeBytes()),
       )['choices'][0]['message']['content'];
-      if (value is! String || value.trim().isEmpty || value.length > 64000) {
+      if (value is! String ||
+          value.trim().isEmpty ||
+          value.length > aiMaxChars) {
         throw const FormatException();
       }
       return value;

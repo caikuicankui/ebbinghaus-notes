@@ -79,18 +79,22 @@ class _BottomTabs extends StatelessWidget {
             children: [
               for (final section in NotesSection.values)
                 Expanded(
-                  child: _TabItem(
-                    section: section,
-                    selected: shell.currentIndex == section.index,
-                    label: section.label(strings),
-                    title: section.title(strings),
-                    duration: duration,
-                    onTap: () {
-                      if (shell.currentIndex == section.index) return;
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      HapticFeedback.selectionClick();
-                      shell.goBranch(section.index);
-                    },
+                  child: Tooltip(
+                    message: section.title(strings),
+                    excludeFromSemantics: true,
+                    child: _TabItem(
+                      section: section,
+                      selected: shell.currentIndex == section.index,
+                      label: section.label(strings),
+                      title: section.title(strings),
+                      duration: duration,
+                      onTap: () {
+                        if (shell.currentIndex == section.index) return;
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        HapticFeedback.selectionClick();
+                        shell.goBranch(section.index);
+                      },
+                    ),
                   ),
                 ),
             ],

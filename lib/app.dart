@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'design/notes_theme.dart';
 import 'design/theme_transition.dart';
 import 'features/settings/display_page.dart';
+import 'features/settings/settings_panel.dart';
 import 'features/reminders/reminder_sync.dart';
 import 'features/widgets/widget_platform.dart';
 import 'features/updates/update_page.dart';
@@ -42,9 +43,19 @@ class NotesApp extends ConsumerStatefulWidget {
   ConsumerState<NotesApp> createState() => _NotesAppState();
 }
 
+class _TopRoute extends NavigatorObserver {
+  Route<dynamic>? current;
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    current = topRoute;
+  }
+}
+
 class _NotesAppState extends ConsumerState<NotesApp>
     with WidgetsBindingObserver {
   final nav = GlobalKey<NavigatorState>();
+  final top = _TopRoute();
   Future<void> pending = Future.value();
   Map<String, String>? deferred;
   final shares = <List<ExchangeFile>>[];
@@ -106,6 +117,20 @@ class _NotesAppState extends ConsumerState<NotesApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 换库不修改笔记。跨过中间的加载状态，和上一次成功读取的目录比较。
+    Catalog? lastCatalog;
+    ref.listenManual(catalogProvider, (_, next) {
+      final after = next.asData?.value;
+      if (after == null || next.isLoading) return;
+      final before = lastCatalog;
+      lastCatalog = after;
+      if (before != null &&
+          (before.active != after.active ||
+              before.store != after.store ||
+              !listEquals(before.choices, after.choices))) {
+        reconcile();
+      }
+    }, fireImmediately: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !android) return;
       autoBackup();
@@ -113,7 +138,7 @@ class _NotesAppState extends ConsumerState<NotesApp>
       WidgetPlatform.listen((target) async {
         if (!mounted) return;
         if (target == 'home') {
-          _router.go('/home');
+          openHome();
         } else if (target == 'review') {
           final cat = await ref.read(catalogProvider.future);
           if (!mounted) return;
@@ -168,6 +193,19 @@ class _NotesAppState extends ConsumerState<NotesApp>
         .catchError((Object _) {});
   }
 
+  void openHome() {
+    // 根导航上的设置页会挡住首页。仅收起即时生效的设置和可恢复的复习会话，
+    // 保留正在编辑的内容、导入预览及确认弹窗。
+    nav.currentState?.popUntil(
+      (route) =>
+          route.isFirst ||
+          route.popDisposition == RoutePopDisposition.doNotPop ||
+          (route.settings != SettingsPanel.instantSettings &&
+              route.settings.name?.startsWith('/study/') != true),
+    );
+    _router.go('/home');
+  }
+
   Future<void> openReminder() async {
     final event = deferred;
     if (event == null || !ref.read(settingsProvider).onboarded) return;
@@ -183,6 +221,7 @@ class _NotesAppState extends ConsumerState<NotesApp>
           ? <String>[]
           : (await vault.schedules.tasksForDay(
                   DateTime.now().toIso8601String().split('T').first,
+                  includeSnapshot: false,
                 ))
                 .where(
                   (r) =>
@@ -202,11 +241,15 @@ class _NotesAppState extends ConsumerState<NotesApp>
                 .toList();
       if (!mounted) return;
       if (tasks.isEmpty && kind != 'archive' && kind != 'focus') {
-        _router.go('/home');
+        openHome();
         return;
       }
+      final study = kind != 'archive' && kind != 'focus';
+      final routeName = StudyPage.routeName(id);
+      if (study && top.current?.settings.name == routeName) return;
       await nav.currentState?.push(
         MaterialPageRoute<void>(
+          settings: study ? RouteSettings(name: routeName) : null,
           builder: (_) => kind == 'archive'
               ? ArchivePage(vault: vault)
               : kind == 'focus'
@@ -214,17 +257,24 @@ class _NotesAppState extends ConsumerState<NotesApp>
                   vault: vault,
                   onChanged: () => notifyLibraryChanged(ref),
                 )
-              : StudyPage(vault: vault, taskIds: tasks),
+              : StudyPage(
+                  vault: vault,
+                  taskIds: tasks,
+                  onCompleted: () {
+                    if (mounted) notifyLibraryChanged(ref);
+                  },
+                ),
         ),
       );
       if (mounted) notifyLibraryChanged(ref);
     } catch (_) {
-      if (mounted) _router.go('/home');
+      if (mounted) openHome();
     }
   }
 
   late final GoRouter _router = GoRouter(
     navigatorKey: nav,
+    observers: [top],
     initialLocation: '/home',
     redirect: (_, state) {
       final onboarded = ref.read(settingsProvider).onboarded;

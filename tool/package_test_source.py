@@ -9,12 +9,16 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = "build/deliverables/Ebbinghaus-0.1.1-test.1-source.zip"
 FILES = {
     ".gitignore", ".metadata", "AGENTS.md", "CODEX_PROMPT.md", "LICENSE",
     "PRD.md", "README.md", "analysis_options.yaml", "l10n.yaml",
-    "pubspec.lock", "pubspec.yaml", "docs/stage-8/test-apk.md",
-    "tool/package_test_source.py",
+    "CHANGELOG.md", "PRIVACY.md", "CONTRIBUTING.md", "THIRD_PARTY_NOTICES.md",
+    ".github/ISSUE_TEMPLATE/bug_report.md", ".github/ISSUE_TEMPLATE/feature_request.md",
+    ".github/PULL_REQUEST_TEMPLATE.md", ".github/workflows/android.yml",
+    "docs/ARCHITECTURE.md", "docs/licenses/SUPPLEMENT.txt", "tool/check_licenses.py",
+    "docs/stage-10/README.md", "docs/stage-10/RELEASE_NOTES.md",
+    "pubspec.lock", "pubspec.yaml", "docs/stage-8/test-apk.md", "docs/stage-8/README.md",
+    "tool/package_test_source.py", "tool/stage9_sample.dart", "docs/stage-9/README.md",
     "lib/app.dart", "lib/main.dart", "lib/l10n/app_en.arb", "lib/l10n/app_zh.arb",
     "android/.gitignore", "android/app/build.gradle.kts", "android/build.gradle.kts",
     "android/settings.gradle.kts", "android/gradle.properties",
@@ -99,14 +103,22 @@ def package():
 
 def main():
     data = package()
-    target = ROOT / OUTPUT
+    # 版本号与 APK 采用同一个来源，保留旧测试版的配套源码。
+    version = re.search(
+        r"^version: (\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?)(?:\+\d+)?\s*$",
+        (ROOT / "pubspec.yaml").read_text("utf-8"),
+        re.MULTILINE,
+    )
+    if not version:
+        raise ValueError("无法读取项目版本号")
+    target = ROOT / "build" / "deliverables" / f"Ebbinghaus-{version[1]}-source.zip"
     for folder in [target.parent.parent, target.parent]:
         folder.mkdir(exist_ok=True)
         checked(folder)
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
         temp.write(data)
     Path(temp.name).replace(target)
-    print(f"{OUTPUT} ({len(data)} bytes)")
+    print(f"{target.relative_to(ROOT).as_posix()} ({len(data)} bytes)")
 
 
 if __name__ == "__main__":

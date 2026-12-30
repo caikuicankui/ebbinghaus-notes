@@ -14,6 +14,9 @@ void main() {
     yield LicenseEntryWithLineBreaks([
       'Ebbinghaus Notes (MIT)',
     ], await rootBundle.loadString('LICENSE'));
+    yield LicenseEntryWithLineBreaks([
+      'Third-party notices',
+    ], await rootBundle.loadString('docs/licenses/SUPPLEMENT.txt'));
   });
   runApp(const _Startup());
 }

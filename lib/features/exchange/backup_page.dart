@@ -9,11 +9,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/app_localizations.dart';
 import '../library/library_context.dart';
 import '../library/data/library_impl.dart'
-    show BackupService, BackupPreview, RestoreMode;
+    show BackupService, BackupPreview, RestoreMode, supportedDisplaySetting;
+import '../settings/display_page.dart' show displayProvider;
 import '../settings/settings.dart';
 import 'exchange_platform.dart';
 
 bool supportedSetting(String k, Object? v) {
+  if (supportedDisplaySetting(k, v)) return true;
   if (k == 'themeMode') return ['system', 'dark', 'light'].contains(v);
   if (k == 'languageCode') return ['en', 'zh'].contains(v);
   if (k == 'onboarded') return v is bool;
@@ -222,6 +224,7 @@ class _BackupState extends ConsumerState<BackupPage> {
     if (mounted) {
       ref.invalidate(catalogProvider);
       ref.invalidate(settingsProvider);
+      if (settings) ref.invalidate(displayProvider);
       notifyLibraryChanged(ref);
       Navigator.pop(context);
     }

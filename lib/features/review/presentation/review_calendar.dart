@@ -138,44 +138,66 @@ class _CalendarState extends State<ReviewCalendar> {
 
   Widget _header(BuildContext context, AppLocalizations strings) {
     final pick = widget.onPickDate;
-    return Row(
-      children: [
-        IconButton(
-          tooltip: strings.rbPrev,
-          icon: const Icon(Icons.chevron_left_rounded),
-          onPressed: _index(_date) == 0 ? null : () => _step(-1),
-        ),
-        Expanded(
-          child: TextButton(
-            onPressed: pick == null
-                ? null
-                : () async {
-                    final result = await pick(widget.selected);
-                    if (result != null && mounted) widget.onSelect!(result);
-                  },
-            child: Text(
-              MaterialLocalizations.of(context).formatMonthYear(_date),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: strings.rbForward,
-          icon: const Icon(Icons.chevron_right_rounded),
-          onPressed: _index(_date) == _index(_last) ? null : () => _step(1),
-        ),
-        TextButton(
-          onPressed: () {
-            if (_destination != null && _pages.hasClients) {
-              _pages.jumpToPage(_index(_date));
-            }
-            widget.onSelect!(widget.today);
-          },
-          child: Text(strings.rbToday),
-        ),
-      ],
+    final previous = IconButton(
+      tooltip: strings.rbPrev,
+      icon: const Icon(Icons.chevron_left_rounded),
+      onPressed: _index(_date) == 0 ? null : () => _step(-1),
+    );
+    final month = TextButton(
+      onPressed: pick == null
+          ? null
+          : () async {
+              final result = await pick(widget.selected);
+              if (result != null && mounted) widget.onSelect!(result);
+            },
+      child: Text(
+        MaterialLocalizations.of(context).formatMonthYear(_date),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w600),
+      ),
+    );
+    final next = IconButton(
+      tooltip: strings.rbForward,
+      icon: const Icon(Icons.chevron_right_rounded),
+      onPressed: _index(_date) == _index(_last) ? null : () => _step(1),
+    );
+    final today = TextButton(
+      onPressed: () {
+        if (_destination != null && _pages.hasClients) {
+          _pages.jumpToPage(_index(_date));
+        }
+        widget.onSelect!(widget.today);
+      },
+      child: Text(strings.rbToday, textAlign: TextAlign.center),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // 两侧翻页按钮各占 48。空间不足时给月份单独一行，保留字号与点击范围。
+        final font = MediaQuery.textScalerOf(context).scale(16);
+        if (box.maxWidth < 96 + 12 * font) {
+          return Column(
+            children: [
+              month,
+              Row(
+                children: [
+                  previous,
+                  Expanded(child: today),
+                  next,
+                ],
+              ),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            previous,
+            Expanded(child: month),
+            next,
+            today,
+          ],
+        );
+      },
     );
   }
 

@@ -27,11 +27,21 @@ abstract class ScheduleStore {
     required String commandId,
     DateTime? at,
   });
-  Future<List<ScheduleRow>> plans({String? noteId, String? itemId});
-  Future<List<ScheduleRow>> tasks({String? planId});
+  Future<List<ScheduleRow>> plans({
+    String? noteId,
+    String? itemId,
+    bool includeSnapshot = true,
+  });
+  Future<List<ScheduleRow>> tasks({
+    String? planId,
+    bool includeSnapshot = true,
+  });
   Future<List<ScheduleRow>> widgetCounts();
   Future<List<ScheduleRow>> history(String planId);
-  Future<List<ScheduleRow>> tasksForDay(String day);
+  Future<List<ScheduleRow>> tasksForDay(
+    String day, {
+    bool includeSnapshot = true,
+  });
   Future<int> newNotes(String day);
   Future<void> act({
     required String planId,

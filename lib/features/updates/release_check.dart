@@ -1,17 +1,24 @@
 import 'dart:convert';
 import 'dart:io';
 
-const officialRepository = String.fromEnvironment('OFFICIAL_GITHUB_REPOSITORY');
+import 'package:pub_semver/pub_semver.dart';
+
+const officialRepository = String.fromEnvironment(
+  'OFFICIAL_GITHUB_REPOSITORY',
+  defaultValue: 'caikuicankui/ebbinghaus-notes',
+);
 bool validRepository(String name) =>
+    name == officialRepository &&
     RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*$')
         .hasMatch(name);
 
-List<int> _version(String text) {
-  final match = RegExp(
-    r'^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\+[0-9]+)?$',
-  ).firstMatch(text);
-  if (match == null) throw const FormatException();
-  return [for (var i = 1; i <= 3; i++) int.parse(match[i]!)];
+Version _version(String text) {
+  if (text.length > 96 ||
+      !RegExp(r'^v?[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9a-zA-Z.-]+)?(?:\+[0-9]+)?$')
+          .hasMatch(text)) {
+    throw const FormatException();
+  }
+  return Version.parse(text.replaceFirst(RegExp('^v'), '').split('+').first);
 }
 
 class PublishedRelease {
@@ -28,18 +35,20 @@ PublishedRelease parseRelease(
 ) {
   if (!validRepository(repo) ||
       json['draft'] != false ||
-      json['prerelease'] != false) {
+      json['tag_name'] is! String ||
+      json['assets'] is! List) {
     throw const FormatException();
   }
   final tag = json['tag_name'] as String;
   final remote = _version(tag);
   final local = _version(installed);
-  var compare = 0;
-  for (var i = 0; i < 3 && compare == 0; i++) {
-    compare = remote[i].compareTo(local[i]);
+  if (json['prerelease'] != remote.isPreRelease ||
+      (remote.isPreRelease && !local.isPreRelease)) {
+    throw const FormatException();
   }
   final links = <Uri>[];
   for (final asset in json['assets'] as List) {
+    if (asset is! Map) continue;
     final name = asset['name'];
     if (name is! String ||
         !RegExp(r'^[a-zA-Z0-9_-][a-zA-Z0-9._+-]*\.apk$').hasMatch(name)) {
@@ -53,23 +62,50 @@ PublishedRelease parseRelease(
   }
   return PublishedRelease(
     tag,
-    json['body'] as String? ?? '',
+    json['body'] is String ? json['body'] : '',
     links,
-    compare > 0,
+    remote > local,
   );
+}
+
+// 正式版只收正式更新。测试版也能升级到同版本的正式版，按版本号而非发布时间排序。
+PublishedRelease? selectRelease(
+  String repo,
+  String installed,
+  List<dynamic> releases,
+) {
+  if (!validRepository(repo)) throw const FormatException();
+  _version(installed);
+  PublishedRelease? best;
+  for (final item in releases.whereType<Map<String, dynamic>>()) {
+    try {
+      final candidate = parseRelease(repo, installed, item);
+      if (best == null || _version(candidate.tag) > _version(best.tag)) {
+        best = candidate;
+      }
+    } on FormatException {
+      continue;
+    }
+  }
+  return best;
 }
 
 Future<PublishedRelease?> fetchRelease(String repo, String installed) async {
   if (!validRepository(repo)) throw const FormatException();
+  final preview = _version(installed).isPreRelease;
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
   Future<PublishedRelease?> request() async {
     final req = await client.getUrl(
-      Uri.https('api.github.com', '/repos/$repo/releases/latest'),
+      Uri.https(
+        'api.github.com',
+        '/repos/$repo/releases${preview ? '' : '/latest'}',
+      ),
     );
     req.followRedirects = false;
+    req.headers.set(HttpHeaders.userAgentHeader, 'Ebbinghaus-Notes');
     req.headers.set('Accept', 'application/vnd.github+json');
     final response = await req.close();
-    if (response.statusCode == 404) return null;
+    if (!preview && response.statusCode == 404) return null;
     if (response.statusCode != 200) {
       throw const HttpException('release request failed');
     }
@@ -78,11 +114,9 @@ Future<PublishedRelease?> fetchRelease(String repo, String installed) async {
       if (bytes.length + chunk.length > 1048576) throw const FormatException();
       bytes.addAll(chunk);
     }
-    return parseRelease(
-      repo,
-      installed,
-      jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
-    );
+    final data = jsonDecode(utf8.decode(bytes));
+    if (preview) return selectRelease(repo, installed, data as List);
+    return parseRelease(repo, installed, data as Map<String, dynamic>);
   }
 
   try {

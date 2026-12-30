@@ -45,8 +45,8 @@ final _board = FutureProvider.autoDispose.family<_Data, _Scope>((
       final vault = await catalog.store.vault(choice.id);
       if (await vault.sessions.hasActive()) unfinished.add(choice.id);
       final store = vault.schedules;
-      final rows = await store.tasksForDay(scope.day);
-      final rounds = await store.plans();
+      final rows = await store.tasksForDay(scope.day, includeSnapshot: false);
+      final rounds = await store.plans(includeSnapshot: false);
       added += await store.newNotes(scope.day);
       tasks.addAll(
         rows.map(
@@ -293,10 +293,16 @@ class _BoardState extends ConsumerState<ReviewBoard>
       if (!mounted) return;
       await Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<void>(
+          settings: archive
+              ? null
+              : RouteSettings(name: StudyPage.routeName(id)),
           builder: (_) => archive
               ? ArchivePage(vault: store)
               : StudyPage(
                   vault: store,
+                  onCompleted: () {
+                    if (mounted) notifyLibraryChanged(ref);
+                  },
                   taskIds: queue
                       .where((t) => t['vaultId'] == id)
                       .map((t) => t['id'] as String)
@@ -445,6 +451,13 @@ class _BoardState extends ConsumerState<ReviewBoard>
           '*': l.rbAll,
           for (final option in opts) option.id: option.name,
         };
+        final modes = {true: l.rbMonth, false: l.rbWeek};
+        // 分段控件按单行计算高度。窄屏大字时另起一行，允许按钮文字换行。
+        final splitModes =
+            widget.calendar &&
+            (MediaQuery.disableAnimationsOf(context) ||
+                MediaQuery.sizeOf(context).width <
+                    112 + 18 * MediaQuery.textScalerOf(context).scale(15));
         final grid = ReviewCalendar(
           days: days,
           selected: day,
@@ -523,7 +536,7 @@ class _BoardState extends ConsumerState<ReviewBoard>
                           ),
                         ),
                       ),
-                      if (widget.calendar) ...[
+                      if (widget.calendar && !splitModes) ...[
                         const SizedBox(width: 8),
                         Flexible(
                           child: Align(
@@ -533,10 +546,7 @@ class _BoardState extends ConsumerState<ReviewBoard>
                               thumbColor: colors.surface,
                               backgroundColor: colors.surfaceContainerHighest,
                               children: {
-                                for (final entry in {
-                                  true: l.rbMonth,
-                                  false: l.rbWeek,
-                                }.entries)
+                                for (final entry in modes.entries)
                                   entry.key: Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 12,
@@ -562,6 +572,7 @@ class _BoardState extends ConsumerState<ReviewBoard>
                       ),
                     ],
                   ),
+                  if (splitModes) _modeButtons(modes),
                   if (d.failed.isNotEmpty)
                     TextButton.icon(
                       icon: const Icon(Icons.refresh_rounded),
@@ -716,6 +727,43 @@ class _BoardState extends ConsumerState<ReviewBoard>
           ],
         );
       },
+    );
+  }
+
+  Widget _modeButtons(Map<bool, String> modes) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          for (final mode in modes.entries)
+            Expanded(
+              child: Semantics(
+                selected: monthly == mode.key,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    backgroundColor: monthly == mode.key
+                        ? colors.surface
+                        : null,
+                    foregroundColor: colors.onSurface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    textStyle: theme.textTheme.titleSmall,
+                  ),
+                  onPressed: () => setState(() => monthly = mode.key),
+                  child: Text(mode.value, textAlign: TextAlign.center),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

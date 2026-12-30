@@ -7,7 +7,14 @@ import '../data/question_store.dart';
 import 'question_page.dart';
 
 class StudyPage extends StatefulWidget {
-  const StudyPage({super.key, required this.vault, required this.taskIds});
+  const StudyPage({
+    super.key,
+    required this.vault,
+    required this.taskIds,
+    required this.onCompleted,
+  });
+  static String routeName(String vaultId) => '/study/$vaultId';
+  final VoidCallback onCompleted;
   final data.VaultStore vault;
   final List<String> taskIds;
   @override
@@ -213,10 +220,15 @@ class _StudyState extends State<StudyPage> {
           FilledButton(
             onPressed: c['mode'] == 'smart' && rating == null
                 ? null
-                : () => run(
-                    () =>
-                        store.complete(id, task, c['version'], rating: rating),
-                  ),
+                : () => run(() async {
+                    await store.complete(
+                      id,
+                      task,
+                      c['version'],
+                      rating: rating,
+                    );
+                    if (mounted) widget.onCompleted();
+                  }),
             child: Text(t.rbComplete),
           ),
         ],

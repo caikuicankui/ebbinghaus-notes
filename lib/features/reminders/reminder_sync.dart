@@ -115,7 +115,7 @@ Future<void> syncReminders(
         }
       }
       if (on('task')) {
-        for (final t in await vault.schedules.tasks()) {
+        for (final t in await vault.schedules.tasks(includeSnapshot: false)) {
           if (t['status'] != 'pending' || t['planStatus'] != 'active') continue;
           if (time(t['due']).isAfter(now)) {
             add('task', t['id'], time(t['due']), l.sixItem, task: t['id']);

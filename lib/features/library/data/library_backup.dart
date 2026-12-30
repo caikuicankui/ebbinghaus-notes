@@ -2,6 +2,20 @@ part of 'library_impl.dart';
 
 enum RestoreMode { newVaults, merge, overwrite, replaceAll }
 
+// 读写备份共用白名单。旧备份缺失的显示字段不填默认值，保留本机选择。
+bool supportedDisplaySetting(String key, Object? value) => switch (key) {
+  'display.accent' => const {
+    'blue',
+    'indigo',
+    'teal',
+    'berry',
+    'amber',
+  }.contains(value),
+  'display.size' => value is int && value >= 0 && value <= 2,
+  'display.reduced' => value is bool,
+  _ => false,
+};
+
 typedef _Tables = Map<String, List<Row>>;
 
 // 表名及字段只能来自应用内的建表语句。外部数据不能参与 SQL 拼接。
@@ -136,7 +150,8 @@ class BackupService {
     final result = <String, dynamic>{};
     for (final e in source.entries) {
       final k = e.key, v = e.value;
-      if (k == 'themeMode' && const ['system', 'light', 'dark'].contains(v) ||
+      if (supportedDisplaySetting(k, v) ||
+          k == 'themeMode' && const ['system', 'light', 'dark'].contains(v) ||
           k == 'languageCode' && const ['zh', 'en'].contains(v) ||
           k == 'onboarded' && v is bool ||
           RegExp(

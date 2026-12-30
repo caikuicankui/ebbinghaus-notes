@@ -94,21 +94,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kbUnfavorite => 'Remove from favorites';
 
   @override
-  String get lockTitle => 'App lock';
-
-  @override
-  String get lockUnavailable => 'App lock unavailable';
-
-  @override
-  String get lockDescription => 'Require authentication when opening the app.';
-
-  @override
-  String get lockChange => 'Change password';
-
-  @override
-  String get lockBio => 'Biometric unlock';
-
-  @override
   String get widgetSettings => 'Home screen widgets';
 
   @override
@@ -116,16 +101,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetHelp =>
-      'Long-press the home screen and select Widgets to add either widget.';
-
-  @override
-  String get stageLock => 'App lock';
+      'Long-press the home screen and select Widgets to add either widget. If tapping an option above does nothing, check this app’s home screen shortcut permission in system settings.';
 
   @override
   String get stageAi => 'AI assistant';
 
   @override
   String get upTitle => 'Version and updates';
+
+  @override
+  String get privacyTitle => 'Privacy';
+
+  @override
+  String get privacyLocal =>
+      'Notes, attachments and reviews stay on this device. No account is required to write or study offline.';
+
+  @override
+  String get privacySharing =>
+      'Standard backups are unencrypted and can contain private notes and attachments. Keep them safe. Notifications and home screen widgets show only general messages or counts.';
+
+  @override
+  String get privacyNetwork =>
+      'Automatic update checks and AI are off by default. Manual or enabled automatic checks request public releases from GitHub without sending notes. The app sends the selected text and instructions to your chosen AI service only after you confirm each request. The provider may charge you.';
 
   @override
   String get upInstalled => 'Installed version';

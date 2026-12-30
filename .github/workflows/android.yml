@@ -1,0 +1,54 @@
+name: Android checks
+
+"on":
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      FLUTTER_VERSION: "3.50.1"
+      FLUTTER_REVISION: ae9b586f34a8443573f82ef57c3bf914a908cbf7
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK components
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - name: Install the Flutter revision recorded for this project
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" \
+            https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_REVISION"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Prepare locked dependencies and translations
+        run: |
+          flutter --version
+          flutter pub get --enforce-lockfile
+          flutter gen-l10n
+      - name: Check formatting and static analysis
+        run: |
+          dart format --output=none --set-exit-if-changed lib test tool/stage9_sample.dart
+          flutter analyze --no-pub
+      - name: Run tests
+        run: flutter test --no-pub --reporter expanded --concurrency=3
+      - name: Build unsigned Android APK
+        run: flutter build apk --release --no-pub --target-platform=android-arm,android-arm64,android-x64
+      - name: Verify archive, alignment and licenses
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          unzip -tq "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$apk"
+          python -X utf8 tool/check_licenses.py build/app/outputs/flutter-apk/app-release.apk

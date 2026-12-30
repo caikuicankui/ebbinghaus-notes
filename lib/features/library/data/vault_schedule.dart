@@ -54,15 +54,25 @@ class _Schedules implements ScheduleStore {
   Future<List<Row>> plans({
     String? noteId,
     String? itemId,
+    bool includeSnapshot = true,
   }) async => (await db.rows(
-    'SELECT p.*,COALESCE((SELECT a.mastered FROM archive_state a WHERE a.planId=p.id),1) AS mastered,n.title,n.subject,n.id AS noteId,$_planSnapshot,$_isWhole AS isWhole $joins WHERE n.trashedAt IS NULL AND (?="" OR n.id=?) AND (?="" OR i.id=?) ORDER BY p.rowid DESC'
+    'SELECT p.*,COALESCE((SELECT a.mastered FROM archive_state a WHERE a.planId=p.id),1) AS mastered,n.title,n.subject,n.id AS noteId,${includeSnapshot ? "$_planSnapshot," : ""}$_isWhole AS isWhole $joins WHERE n.trashedAt IS NULL AND (?="" OR n.id=?) AND (?="" OR i.id=?) ORDER BY p.rowid DESC'
         .replaceAll('""', "''"),
     [noteId ?? '', noteId ?? '', itemId ?? '', itemId ?? ''],
   )).map(decode).toList();
   @override
-  Future<List<Row>> tasks({String? planId}) async => (await db.rows(
-    'SELECT t.*,n.title,n.subject,n.id AS noteId,i.id AS itemId,$_planSnapshot,p.status AS planStatus,p.version,p.mode,p.learningDay,p.settings,p.smart $joins JOIN review_tasks t ON p.id=t.planId WHERE n.trashedAt IS NULL ${planId == null ? '' : 'AND p.id=?'} ORDER BY t.due,t.node,t.attempt',
-    [?planId],
+  Future<List<Row>> tasks({String? planId, bool includeSnapshot = true}) =>
+      _tasks(planId: planId, includeSnapshot: includeSnapshot);
+
+  // 首页、日历和提醒不展示正文，整篇计划不必为每个复习节点重复读取同一篇长文。
+  Future<List<Row>> _tasks({
+    String? planId,
+    Set<String>? taskIds,
+    bool includeSnapshot = true,
+  }) async => (await db.rows(
+    'SELECT t.*,n.title,n.subject,n.id AS noteId,i.id AS itemId,${includeSnapshot ? "$_planSnapshot," : ""}p.status AS planStatus,p.version,p.mode,p.learningDay,p.settings,p.smart $joins JOIN review_tasks t ON p.id=t.planId WHERE n.trashedAt IS NULL ${planId == null ? '' : 'AND p.id=?'} '
+    '${taskIds == null ? "" : "AND t.id IN (SELECT value FROM json_each(?)) "}ORDER BY t.due,t.node,t.attempt',
+    [?planId, if (taskIds != null) jsonEncode(taskIds.toList())],
   )).map(decode).toList();
   @override
   Future<List<Row>> widgetCounts() => db.rows(
@@ -77,30 +87,33 @@ class _Schedules implements ScheduleStore {
       {...r, 'details': jsonDecode(r['details'])},
   ];
   @override
-  Future<List<Row>> tasksForDay(String day) => db.transaction(() async {
-    final rows = await tasks();
-    final versions = <String, int>{};
-    for (final task in rows) {
-      if (task['planStatus'] != 'active' ||
-          task['status'] != 'pending' ||
-          task['settings']['policy'] != 'defer' ||
-          (task['due'] as String).compareTo(day) >= 0) {
-        continue;
-      }
-      final id = task['planId'] as String;
-      final version = versions[id] ?? task['version'] as int;
-      await act(
-        planId: id,
-        action: 'defer',
-        commandId: 'defer/${task['id']}/$day',
-        expectedVersion: version,
-        taskId: task['id'],
-        localDay: day,
-      );
-      versions[id] = version + 1;
-    }
-    return versions.isEmpty ? rows : await tasks();
-  });
+  Future<List<Row>> tasksForDay(String day, {bool includeSnapshot = true}) =>
+      db.transaction(() async {
+        final rows = await _tasks(includeSnapshot: includeSnapshot);
+        final versions = <String, int>{};
+        for (final task in rows) {
+          if (task['planStatus'] != 'active' ||
+              task['status'] != 'pending' ||
+              task['settings']['policy'] != 'defer' ||
+              (task['due'] as String).compareTo(day) >= 0) {
+            continue;
+          }
+          final id = task['planId'] as String;
+          final version = versions[id] ?? task['version'] as int;
+          await act(
+            planId: id,
+            action: 'defer',
+            commandId: 'defer/${task['id']}/$day',
+            expectedVersion: version,
+            taskId: task['id'],
+            localDay: day,
+          );
+          versions[id] = version + 1;
+        }
+        return versions.isEmpty
+            ? rows
+            : await _tasks(includeSnapshot: includeSnapshot);
+      });
   @override
   Future<int> newNotes(String day) async => (await db.rows(
     "SELECT count(*) AS n FROM notes JOIN note_creation_days d ON d.noteId=notes.id WHERE trashedAt IS NULL AND d.day=?",

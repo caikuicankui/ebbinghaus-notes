@@ -24,8 +24,13 @@ class _Sessions implements SessionStore {
     if (existing.isEmpty) {
       await db.customStatement('INSERT INTO review_sessions VALUES(?)', [id]);
     }
-    final tasks = {for (final t in await v.schedules.tasks()) t['id']: t};
-    for (final taskId in taskIds.toSet()) {
+    // 只读取本次勾选的任务，沿用用户的选择顺序。恢复会话时不重新创建题目。
+    final selected = taskIds.toSet();
+    final tasks = {
+      if (selected.isNotEmpty)
+        for (final t in await v.schedules._tasks(taskIds: selected)) t['id']: t,
+    };
+    for (final taskId in selected) {
       final t = tasks[taskId];
       if (t == null ||
           t['status'] != 'pending' ||

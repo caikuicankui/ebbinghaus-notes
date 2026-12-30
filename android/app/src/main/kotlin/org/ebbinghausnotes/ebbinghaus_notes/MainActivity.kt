@@ -10,15 +10,16 @@ import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 
 class MainActivity : FlutterActivity() {
-    private val appLock by lazy { AppLock(this) }
+    private var inForeground = false
 
     override fun onStart() {
         super.onStart()
-        appLock.foreground()
+        inForeground = true
+        openPendingEntries()
     }
 
     override fun onStop() {
-        appLock.background()
+        inForeground = false
         super.onStop()
     }
 
@@ -30,15 +31,16 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // 升级时仅移除旧版应用锁的验证信息，保留笔记、提醒和其他偏好。
+        deleteSharedPreferences("application_lock")
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        widgets = WidgetBridge(this, messenger)
+        widgets = WidgetBridge(this, messenger) { inForeground }
         AiVault.register(this, messenger)
-        appLock.register(messenger)
         MethodChannel(messenger, "ebbinghaus/version").setMethodCallHandler { call, reply ->
             if (call.method == "installed") reply.success(packageManager.getPackageInfo(packageName, 0).versionName)
             else reply.notImplemented()
         }
-        exchange = ExchangeBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        exchange = ExchangeBridge(this, messenger) { inForeground }
         exchange.accept(intent)
         FocusClock.register(this, flutterEngine.dartExecutor.binaryMessenger)
         reminders = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ebbinghaus/reminders")
@@ -61,7 +63,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "listen" -> {
                     listening = true
-                    reply.success(takeTap(intent))
+                    reply.success(if (inForeground) takeTap(intent) else null)
                 }
                 else -> reply.notImplemented()
             }
@@ -74,7 +76,6 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        appLock.close()
         if (::exchange.isInitialized) exchange.close()
         super.onDestroy()
     }
@@ -92,8 +93,14 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (::widgets.isInitialized) widgets.accept(intent)
         if (::exchange.isInitialized) exchange.accept(intent)
+        if (inForeground) openPendingEntries()
+    }
+
+    // 冷启动时通道和前台状态的就绪顺序不固定，等两者就绪后再处理入口。
+    private fun openPendingEntries() {
+        if (::exchange.isInitialized) exchange.drain()
+        if (::widgets.isInitialized) widgets.accept(intent)
         if (listening) takeTap(intent)?.let { reminders.invokeMethod("tap", it) }
     }
 

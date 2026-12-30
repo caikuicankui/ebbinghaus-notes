@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../ai/ai_assistant_page.dart';
 import '../../editor/note_editor.dart';
 import '../../editor/note_preview.dart';
 import '../data/library_store.dart' as db;
 import 'library_dialogs.dart';
+import 'note_page.dart';
 import '../../review/presentation/plan_page.dart';
 
 typedef _Details = ({
@@ -69,7 +71,11 @@ class _NoteDetailState extends State<NoteDetail> {
   }
 
   void refresh() {
-    if (mounted) setState(() => data = load());
+    if (mounted) {
+      setState(() {
+        data = load();
+      });
+    }
   }
 
   String? localTime(String? value) {
@@ -213,6 +219,14 @@ class _NoteDetailState extends State<NoteDetail> {
           appBar: AppBar(
             backgroundColor: colors.surface,
             actions: [
+              if (d != null &&
+                  d.note['trashedAt'] == null &&
+                  d.body.trim().isNotEmpty)
+                AiAssistantButton(
+                  vault: d.vault,
+                  title: d.note['title'],
+                  body: d.body,
+                ),
               if (d != null && d.body.trim().isNotEmpty)
                 IconButton(
                   tooltip: showSource ? l.editorPreview : l.readOriginal,
@@ -445,10 +459,16 @@ class _TargetPicker extends StatefulWidget {
 
 class _TargetState extends State<_TargetPicker> {
   String query = '';
-  int limit = 50;
-  late Future<List<db.Row>> data = load();
-  Future<List<db.Row>> load() =>
-      widget.vault.notes(query: query, limit: limit + 1);
+  late Future<NotePage> data = load();
+  Future<NotePage> load({NotePage? previous}) => NotePage.load(
+    (offset, limit) => widget.vault.notes(
+      query: query,
+      limit: limit,
+      offset: offset,
+      previewOnly: true,
+    ),
+    previous: previous,
+  );
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -460,7 +480,6 @@ class _TargetState extends State<_TargetPicker> {
             decoration: InputDecoration(labelText: l.kbSearch),
             onChanged: (s) => setState(() {
               query = s;
-              limit = 50;
               data = load();
             }),
           ),
@@ -471,7 +490,9 @@ class _TargetState extends State<_TargetPicker> {
                 if (s.hasError) {
                   return Center(
                     child: TextButton(
-                      onPressed: () => setState(() => data = load()),
+                      onPressed: () => setState(() {
+                        data = load();
+                      }),
                       child: Text(l.retry),
                     ),
                   );
@@ -479,22 +500,25 @@ class _TargetState extends State<_TargetPicker> {
                 if (!s.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final rows = s.requireData;
-                return ListView.builder(
-                  itemCount: rows.length,
-                  itemBuilder: (ctx, i) => i == limit
-                      ? TextButton(
-                          onPressed: () => setState(() {
-                            limit += 50;
-                            data = load();
-                          }),
-                          child: Text(l.kbMore),
-                        )
-                      : ListTile(
-                          title: Text(rows[i]['title']),
-                          subtitle: Text(rows[i]['id']),
-                          onTap: () => Navigator.pop(ctx, rows[i]['id']),
-                        ),
+                final page = s.requireData;
+                final rows = page.rows;
+                return IgnorePointer(
+                  ignoring: s.connectionState != ConnectionState.done,
+                  child: ListView.builder(
+                    itemCount: rows.length + (page.hasMore ? 1 : 0),
+                    itemBuilder: (ctx, i) => i == rows.length
+                        ? TextButton(
+                            onPressed: () => setState(() {
+                              data = load(previous: page);
+                            }),
+                            child: Text(l.kbMore),
+                          )
+                        : ListTile(
+                            title: Text(rows[i]['title']),
+                            subtitle: Text(rows[i]['id']),
+                            onTap: () => Navigator.pop(ctx, rows[i]['id']),
+                          ),
+                  ),
                 );
               },
             ),

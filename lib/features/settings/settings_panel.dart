@@ -8,7 +8,6 @@ import '../exchange/backup_page.dart';
 import '../exchange/exchange_page.dart';
 import '../focus/focus_page.dart';
 import '../library/library_context.dart';
-import '../lock/lock_page.dart';
 import '../reminders/reminder_settings.dart';
 import '../review/domain/scheduler.dart';
 import '../review/presentation/plan_form.dart';
@@ -20,6 +19,7 @@ import 'settings.dart';
 
 class SettingsPanel extends ConsumerWidget {
   const SettingsPanel({super.key});
+  static const instantSettings = RouteSettings(name: '/settings/instant');
 
   Future<void> exchange(
     BuildContext context,
@@ -94,7 +94,7 @@ class SettingsPanel extends ConsumerWidget {
       final plans = (await store.plans())
           .where((p) => p['status'] == 'active')
           .toList();
-      final pending = (await store.tasks())
+      final pending = (await store.tasks(includeSnapshot: false))
           .where((t) => t['status'] == 'pending')
           .toList();
       if (!context.mounted) return;
@@ -191,10 +191,12 @@ class SettingsPanel extends ConsumerWidget {
     };
     final colors = Theme.of(context).colorScheme;
     void open(Widget page) {
-      Navigator.of(
-        context,
-        rootNavigator: true,
-      ).push(MaterialPageRoute<void>(builder: (_) => page));
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          settings: page is AiSettingsPage ? null : instantSettings,
+          builder: (_) => page,
+        ),
+      );
     }
 
     return ListView(
@@ -304,12 +306,6 @@ class SettingsPanel extends ConsumerWidget {
               onTap: () => exchange(context, ref, true),
             ),
             _SettingRow(
-              icon: Icons.lock_rounded,
-              color: _graphite,
-              title: strings.stageLock,
-              onTap: () => open(const LockPage()),
-            ),
-            _SettingRow(
               icon: Icons.auto_awesome_rounded,
               color: _purple,
               title: strings.stageAi,
@@ -321,10 +317,44 @@ class SettingsPanel extends ConsumerWidget {
           label: strings.about,
           children: [
             _SettingRow(
-              icon: Icons.system_update_alt_rounded,
-              color: colors.primary,
-              title: strings.upTitle,
-              onTap: () => open(const UpdatePage()),
+              icon: Icons.privacy_tip_outlined,
+              color: _teal,
+              title: strings.privacyTitle,
+              onTap: () => open(
+                Scaffold(
+                  appBar: AppBar(title: Text(strings.privacyTitle)),
+                  body: SafeArea(
+                    child: ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        for (final text in [
+                          strings.privacyLocal,
+                          strings.privacySharing,
+                          strings.privacyNetwork,
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: Text(
+                              text,
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            ValueListenableBuilder(
+              valueListenable: latestRelease,
+              builder: (_, release, _) => _SettingRow(
+                icon: Icons.system_update_alt_rounded,
+                color: colors.primary,
+                title: release?.newer == true
+                    ? '${strings.upNew} · ${release!.tag}'
+                    : strings.upTitle,
+                onTap: () => open(const UpdatePage()),
+              ),
             ),
             _SettingRow(
               icon: Icons.description_rounded,

@@ -92,37 +92,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get kbUnfavorite => '取消收藏';
 
   @override
-  String get lockTitle => '应用锁';
-
-  @override
-  String get lockUnavailable => '应用锁暂不可用';
-
-  @override
-  String get lockDescription => '打开应用时验证身份。';
-
-  @override
-  String get lockChange => '修改密码';
-
-  @override
-  String get lockBio => '生物识别解锁';
-
-  @override
   String get widgetSettings => '桌面小组件';
 
   @override
   String get widgetReview => '待复习数量';
 
   @override
-  String get widgetHelp => '长按桌面并选择“小组件”，即可添加任一组件。';
-
-  @override
-  String get stageLock => '应用锁';
+  String get widgetHelp =>
+      '长按桌面，选择「小组件」即可添加。如果点上方选项没有反应，请在系统设置中检查本应用的「桌面快捷方式」权限。';
 
   @override
   String get stageAi => 'AI 辅助';
 
   @override
   String get upTitle => '版本与更新';
+
+  @override
+  String get privacyTitle => '隐私说明';
+
+  @override
+  String get privacyLocal => '笔记、附件和复习记录保存在本机。无需注册，离线也可以记笔记和复习。';
+
+  @override
+  String get privacySharing =>
+      '普通备份未加密，可能包含私人笔记和附件，请妥善保管。系统通知和桌面小组件只展示通用提示或计数。';
+
+  @override
+  String get privacyNetwork =>
+      '自动检查更新和 AI 默认关闭。手动检查或开启自动检查后，应用会向 GitHub 查询公开版本，不发送笔记。只有你逐次确认后，才会向你设置的 AI 服务发送所选文字和指令，可能产生第三方费用。';
 
   @override
   String get upInstalled => '已安装版本';

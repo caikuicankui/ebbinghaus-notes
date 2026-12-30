@@ -13,6 +13,9 @@ enum Accent {
 
   const Accent(this.seed, this.light, this.dark);
   final int seed, light, dark;
+  Color colorFor(Brightness brightness) =>
+      Color(brightness == Brightness.dark ? dark : light);
+
   String label(AppLocalizations l) => switch (this) {
     blue => l.colorBlue,
     indigo => l.colorIndigo,
@@ -101,12 +104,15 @@ class DisplayPage extends ConsumerWidget {
                             onPressed: () =>
                                 update(controller.save(accent: accent)),
                             icon: CircleAvatar(
+                              key: ValueKey(theme.brightness),
                               radius: 17,
-                              backgroundColor: Color(accent.light),
+                              backgroundColor: accent.colorFor(
+                                theme.brightness,
+                              ),
                               child: accent == display.accent
-                                  ? const Icon(
+                                  ? Icon(
                                       Icons.check_rounded,
-                                      color: Colors.white,
+                                      color: theme.colorScheme.onPrimary,
                                       size: 21,
                                     )
                                   : null,

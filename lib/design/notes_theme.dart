@@ -39,7 +39,7 @@ ThemeData notesTheme(Brightness brightness, Accent accent) {
   final ink = dark ? const Color(0xfff6f6f8) : const Color(0xff18181b);
   final secondaryInk = dark ? const Color(0xffb5b5bf) : const Color(0xff62626c);
   final line = dark ? const Color(0xff39393e) : const Color(0xffe4e5e9);
-  final primary = Color(dark ? accent.dark : accent.light);
+  final primary = accent.colorFor(brightness);
   final scheme =
       ColorScheme.fromSeed(
         seedColor: Color(accent.seed),

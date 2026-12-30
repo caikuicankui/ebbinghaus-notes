@@ -470,7 +470,9 @@ class _EditorState extends ConsumerState<NoteEditor>
       if (s.hasError) {
         return Center(
           child: TextButton(
-            onPressed: () => setState(() => ready = load()),
+            onPressed: () => setState(() {
+              ready = load();
+            }),
             child: Text('${t.editorMissing} · ${t.retry}'),
           ),
         );
@@ -485,10 +487,6 @@ class _EditorState extends ConsumerState<NoteEditor>
         height: 1.65,
       );
       final meta = theme.textTheme.bodySmall;
-      final compact =
-          MediaQuery.sizeOf(context).height -
-              MediaQuery.viewInsetsOf(context).bottom <
-          320;
       Future<void> leave() async {
         if (busy || leaving) return;
         FocusManager.instance.primaryFocus?.unfocus();
@@ -530,75 +528,97 @@ class _EditorState extends ConsumerState<NoteEditor>
           drawerEdgeDragWidth: MediaQuery.sizeOf(context).width,
           body: SafeArea(
             top: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20, compact ? 0 : 8, 20, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: fields['title'],
-                    onChanged: (_) => edit(),
-                    style: compact ? theme.textTheme.titleLarge : titleStyle,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration.collapsed(
-                      hintText: t.editorTitle,
-                      hintStyle: titleStyle?.copyWith(
-                        color: colors.onSurfaceVariant,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // 外层 Scaffold 可能已经扣除了键盘高度，按实际剩余空间布局。
+                final compact =
+                    constraints.maxHeight <
+                    120 + 10 * MediaQuery.textScalerOf(context).scale(14);
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(20, compact ? 0 : 8, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        label: t.editorTitle,
+                        child: TextField(
+                          controller: fields['title'],
+                          onChanged: (_) => edit(),
+                          style: compact
+                              ? theme.textTheme.titleLarge
+                              : titleStyle,
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration.collapsed(
+                            hintText: null,
+                            hint: ExcludeSemantics(child: Text(t.editorTitle)),
+                            hintStyle:
+                                (compact
+                                        ? theme.textTheme.titleLarge
+                                        : titleStyle)
+                                    ?.copyWith(color: colors.onSurfaceVariant),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  if (!compact) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      children: [
-                        Text(
-                          '${locale.formatShortDate(opened)}  ${locale.formatTimeOfDay(TimeOfDay.fromDateTime(opened))}',
-                          style: meta,
-                        ),
-                        Container(
-                          width: 1,
-                          height: 12,
-                          color: colors.outlineVariant,
-                        ),
-                        ValueListenableBuilder<int>(
-                          valueListenable: characterCount,
-                          builder: (_, count, _) =>
-                              Text(t.editorCount(count), style: meta),
+                      if (!compact) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          children: [
+                            Text(
+                              '${locale.formatShortDate(opened)}  ${locale.formatTimeOfDay(TimeOfDay.fromDateTime(opened))}',
+                              style: meta,
+                            ),
+                            Container(
+                              width: 1,
+                              height: 12,
+                              color: colors.outlineVariant,
+                            ),
+                            ValueListenableBuilder<int>(
+                              valueListenable: characterCount,
+                              builder: (_, count, _) =>
+                                  Text(t.editorCount(count), style: meta),
+                            ),
+                          ],
                         ),
                       ],
-                    ),
-                  ],
-                  SizedBox(height: compact ? 6 : 24),
-                  Expanded(
-                    child: preview
-                        ? SingleChildScrollView(
-                            child: NotePreview(vault: vault, body: body.text),
-                          )
-                        : TextField(
-                            controller: body,
-                            undoController: undo,
-                            expands: true,
-                            maxLines: null,
-                            textAlignVertical: TextAlignVertical.top,
-                            onChanged: (_) => edit(),
-                            style: bodyStyle,
-                            decoration: InputDecoration.collapsed(
-                              hintText: t.editorHint,
-                              hintStyle: bodyStyle?.copyWith(
-                                color: colors.onSurfaceVariant,
+                      SizedBox(height: compact ? 6 : 24),
+                      Expanded(
+                        child: preview
+                            ? SingleChildScrollView(
+                                child: NotePreview(
+                                  vault: vault,
+                                  body: body.text,
+                                ),
+                              )
+                            : Semantics(
+                                label: t.noteBodyHeading,
+                                child: TextField(
+                                  controller: body,
+                                  undoController: undo,
+                                  expands: true,
+                                  maxLines: null,
+                                  textAlignVertical: TextAlignVertical.top,
+                                  onChanged: (_) => edit(),
+                                  style: bodyStyle,
+                                  decoration: InputDecoration.collapsed(
+                                    hintText: t.editorHint,
+                                    hintStyle: bodyStyle?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
+                      ),
+                      if (draftError)
+                        TextButton(
+                          onPressed: flush,
+                          child: Text(t.editorWriteError),
+                        ),
+                    ],
                   ),
-                  if (draftError)
-                    TextButton(
-                      onPressed: flush,
-                      child: Text(t.editorWriteError),
-                    ),
-                ],
-              ),
+                );
+              },
             ),
           ),
           drawer: Drawer(

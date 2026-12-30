@@ -6,9 +6,11 @@ import 'package:ebbinghaus_notes/features/library/data/library_store.dart'
     as db;
 import 'package:ebbinghaus_notes/features/library/library_context.dart';
 import 'package:ebbinghaus_notes/features/navigation/notes_shell.dart';
+import 'package:ebbinghaus_notes/features/review/presentation/review_board.dart';
 import 'package:ebbinghaus_notes/features/review/presentation/review_calendar.dart';
 import 'package:ebbinghaus_notes/app.dart';
 import 'package:ebbinghaus_notes/features/settings/settings.dart';
+import 'package:ebbinghaus_notes/l10n/app_localizations.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,11 +45,21 @@ class _EmptySchedules extends Fake implements ScheduleStore {
   @override
   Future<List<ScheduleRow>> widgetCounts() async => [];
   @override
-  Future<List<ScheduleRow>> tasks({String? planId}) async => [];
+  Future<List<ScheduleRow>> tasks({
+    String? planId,
+    bool includeSnapshot = true,
+  }) async => [];
   @override
-  Future<List<ScheduleRow>> plans({String? noteId, String? itemId}) async => [];
+  Future<List<ScheduleRow>> plans({
+    String? noteId,
+    String? itemId,
+    bool includeSnapshot = true,
+  }) async => [];
   @override
-  Future<List<ScheduleRow>> tasksForDay(String day) => tasks();
+  Future<List<ScheduleRow>> tasksForDay(
+    String day, {
+    bool includeSnapshot = true,
+  }) => tasks();
   @override
   Future<int> newNotes(String day) async => 0;
 }
@@ -95,15 +107,21 @@ class _EmptyVault extends Fake implements db.VaultStore {
     String sort = 'updated',
     int limit = 100,
     int offset = 0,
+    bool previewOnly = false,
   }) async => [?record];
 }
 
-Future<void> _launch(WidgetTester tester, [_EmptyVault? fixture]) async {
+Future<void> _launch(
+  WidgetTester tester, [
+  _EmptyVault? fixture,
+  DateTime? now,
+]) async {
   final preferences = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
+        if (now != null) boardClockProvider.overrideWithValue(() => now),
         catalogProvider.overrideWith(
           (ref) async => (
             store: _EmptyLibrary(fixture),
@@ -118,6 +136,9 @@ Future<void> _launch(WidgetTester tester, [_EmptyVault? fixture]) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> launchEmptyNotes(WidgetTester tester) =>
+    _launch(tester, null, DateTime(2026, 12, 29, 9));
+
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.tap(find.text(text).last);
   await tester.pumpAndSettle();
@@ -125,6 +146,108 @@ Future<void> tapText(WidgetTester tester, String text) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  for (final language in ['zh', 'en']) {
+    testWidgets('个人中心移除应用锁并保留数据管理与隐私说明 ($language)', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(420, 1320);
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'onboarded': true,
+        'languageCode': language,
+      });
+      final strings = lookupAppLocalizations(Locale(language));
+      final retiredLabel = language == 'zh' ? '应用锁' : 'App lock';
+      await _launch(tester);
+      await tapText(tester, strings.navMe);
+      for (final label in [
+        strings.exExchange,
+        strings.exBackup,
+        strings.stageAi,
+        strings.upTitle,
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.text(retiredLabel), findsNothing);
+      await tapText(tester, strings.privacyTitle);
+      expect(find.textContaining(retiredLabel), findsNothing);
+      expect(find.text(strings.privacySharing), findsOneWidget);
+    });
+  }
+
+  testWidgets('点击桌面组件能从二级设置页回到首页，空队列也能返回', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'onboarded': true,
+      'languageCode': 'zh',
+    });
+    await _launch(tester);
+    for (final target in ['home', 'review']) {
+      await tapText(tester, '我的');
+      await tester.ensureVisible(find.text('桌面小组件'));
+      await tester.pumpAndSettle();
+      await tapText(tester, '桌面小组件');
+      expect(find.textContaining('长按桌面'), findsOneWidget);
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'ebbinghaus/widgets',
+        const StandardMethodCodec().encodeMethodCall(MethodCall('tap', target)),
+        null,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('长按桌面'), findsNothing);
+      expect(find.text('桌面小组件'), findsNothing);
+      expect(find.text('首页'), findsWidgets);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('切换知识库后主动刷新桌面组件，重复读取同一库不会重新同步', (tester) async {
+    const widgets = MethodChannel('ebbinghaus/widgets');
+    const reminders = MethodChannel('ebbinghaus/reminders');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(reminders, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(reminders, null));
+    var updates = 0;
+    messenger.setMockMethodCallHandler(widgets, (call) async {
+      if (call.method == 'sync') updates++;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(widgets, null));
+    SharedPreferences.setMockInitialValues({'onboarded': true});
+    final prefs = await SharedPreferences.getInstance();
+    final store = _EmptyLibrary();
+    var active = 'a';
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          catalogProvider.overrideWith(
+            (_) async => (
+              store: store,
+              choices: [(id: 'a', name: 'A'), (id: 'b', name: 'B')],
+              active: active,
+            ),
+          ),
+        ],
+        child: const NotesApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NotesApp)),
+      listen: false,
+    );
+    final initial = updates;
+    expect(container.read(catalogProvider).requireValue.active, 'a');
+    active = 'b';
+    container.invalidate(catalogProvider);
+    await tester.pump();
+    expect(container.read(catalogProvider).requireValue.active, 'b');
+    await tester.pumpAndSettle();
+    expect(updates, initial + 1);
+    container.invalidate(catalogProvider);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(updates, initial + 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('切换主题不会重新调度提醒，改语言仍刷新提醒', (tester) async {
     const channel = MethodChannel('ebbinghaus/reminders');

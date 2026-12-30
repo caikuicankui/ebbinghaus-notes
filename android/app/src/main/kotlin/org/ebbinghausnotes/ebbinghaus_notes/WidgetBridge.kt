@@ -28,7 +28,7 @@ private fun update(context: Context, review: Boolean) {
     if (ids.isEmpty()) return
     val cache = prefs(context).getString("days", null)
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-    var remaining = 0L
+    var overdue = 0L
     var dueToday = 0L
     var completed = 0L
     val valid = runCatching {
@@ -37,17 +37,25 @@ private fun update(context: Context, review: Boolean) {
             val row = days.getJSONObject(i)
             val day = row.getString("day")
             if (day > today) break
-            remaining += row.getLong("pending")
             if (day == today) {
                 dueToday = row.getLong("pending")
                 completed = row.getLong("done")
+            } else {
+                overdue += row.getLong("pending")
             }
         }
     }.isSuccess
     val view = RemoteViews(context.packageName, R.layout.study_widget)
-    view.setTextViewText(R.id.widget_title, context.getString(if (review) R.string.widget_review else R.string.widget_progress))
-    view.setTextViewText(R.id.widget_value, if (!valid) context.getString(R.string.widget_refresh)
-        else if (review) remaining.toString() else "$completed / ${completed + dueToday}")
+    val title = context.getString(if (review) R.string.widget_due_today else R.string.widget_progress)
+    val value = when {
+        !valid -> context.getString(R.string.widget_refresh)
+        review && overdue > 0 -> context.getString(R.string.widget_with_overdue, dueToday, overdue)
+        review -> dueToday.toString()
+        completed + dueToday == 0L -> context.getString(R.string.widget_no_tasks)
+        else -> "$completed / ${completed + dueToday}"
+    }
+    view.setTextViewText(R.id.widget_title, title)
+    view.setTextViewText(R.id.widget_value, value)
     val launch = Intent(context, MainActivity::class.java).setAction(OPEN)
         .putExtra("target", if (review) "review" else "home")
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -65,7 +73,11 @@ open class StudyWidget : AppWidgetProvider() {
 class ReviewWidget : StudyWidget()
 class ProgressWidget : StudyWidget()
 
-class WidgetBridge(private val activity: Activity, messenger: BinaryMessenger) {
+class WidgetBridge(
+    private val activity: Activity,
+    messenger: BinaryMessenger,
+    private val canOpen: () -> Boolean,
+) {
     private val channel = MethodChannel(messenger, "ebbinghaus/widgets")
     private var listening = false
 
@@ -74,19 +86,20 @@ class WidgetBridge(private val activity: Activity, messenger: BinaryMessenger) {
             try {
                 when (call.method) {
                     "sync" -> {
-                        val rows = call.arguments as List<*>
-                        prefs(activity).edit().putString("days", JSONArray(rows).toString()).apply()
+                        val rows = call.arguments as List<*>?
+                        prefs(activity).edit().putString("days", rows?.let { JSONArray(it).toString() }).apply()
                         update(activity, true)
                         update(activity, false)
                         reply.success(null)
                     }
                     "listen" -> {
                         listening = true
-                        reply.success(take(activity.intent))
+                        reply.success(if (canOpen()) take(activity.intent) else null)
                     }
                     "pin" -> {
                         val manager = AppWidgetManager.getInstance(activity)
-                        reply.success(Build.VERSION.SDK_INT >= 26 && manager.isRequestPinAppWidgetSupported &&
+                        reply.success((call.arguments == "review" || call.arguments == "home") &&
+                            Build.VERSION.SDK_INT >= 26 && manager.isRequestPinAppWidgetSupported &&
                             manager.requestPinAppWidget(component(activity, call.arguments == "review"), Bundle(), null))
                     }
                     else -> reply.notImplemented()
@@ -102,6 +115,6 @@ class WidgetBridge(private val activity: Activity, messenger: BinaryMessenger) {
         return intent.getStringExtra("target")?.takeIf { it == "review" || it == "home" }
     }
     fun accept(intent: Intent) {
-        if (listening) take(intent)?.let { channel.invokeMethod("tap", it) }
+        if (listening && canOpen()) take(intent)?.let { channel.invokeMethod("tap", it) }
     }
 }

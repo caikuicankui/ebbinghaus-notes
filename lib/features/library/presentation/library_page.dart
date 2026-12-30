@@ -11,6 +11,7 @@ import '../data/library_store.dart' as db;
 import '../library_context.dart';
 import 'library_dialogs.dart';
 import 'note_detail.dart';
+import 'note_page.dart';
 
 class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key, required this.store, required this.vaultId});
@@ -31,8 +32,7 @@ class _LibraryState extends ConsumerState<LibraryPage> {
   String? folder, tag, subject, difficulty;
   String folderName = '';
   String sort = 'updated';
-  int limit = 50;
-  late Future<List<db.Row>> data = load(appliedQuery);
+  late Future<NotePage> data = load(appliedQuery);
 
   // 选词结束时可能只有组合区变化，文字不变，需监听完整的输入状态。
   void searchChanged() {
@@ -65,29 +65,41 @@ class _LibraryState extends ConsumerState<LibraryPage> {
     }
   }
 
-  Future<List<db.Row>> load(String query) async {
-    final vault = await widget.store.vault(widget.vaultId);
-    return vault.notes(
-      query: query,
-      trash: trash,
-      favorites: favorites,
-      folderId: folder,
-      tag: tag,
-      subject: subject,
-      difficulty: difficulty,
-      sort: sort,
-      limit: limit + 1,
+  Future<NotePage> load(String query, {NotePage? previous}) {
+    final vault = widget.store.vault(widget.vaultId);
+    final currentFolder = folder, currentTag = tag, currentSubject = subject;
+    final currentDifficulty = difficulty, order = sort;
+    final inTrash = trash, starred = favorites;
+    return NotePage.load(
+      (offset, limit) async => (await vault).notes(
+        query: query,
+        trash: inTrash,
+        favorites: starred,
+        folderId: currentFolder,
+        tag: currentTag,
+        subject: currentSubject,
+        difficulty: currentDifficulty,
+        sort: order,
+        limit: limit,
+        offset: offset,
+        previewOnly: true,
+      ),
+      previous: previous,
     );
   }
 
-  void refresh({bool reset = true}) {
+  void loadMore(NotePage page) {
+    if (pendingQuery != appliedQuery || !page.hasMore) return;
+    setState(() {
+      data = load(appliedQuery, previous: page);
+    });
+  }
+
+  void refresh() {
     if (!mounted) return;
     searchDelay?.cancel();
     setState(() {
-      if (reset || refreshOnShow) {
-        limit = 50;
-        selected.clear();
-      }
+      selected.clear();
       refreshOnShow = false;
       appliedQuery = pendingQuery ?? appliedQuery;
       data = load(appliedQuery);
@@ -526,7 +538,8 @@ class _LibraryState extends ConsumerState<LibraryPage> {
             ),
         ],
         Expanded(
-          child: FutureBuilder<List<db.Row>>(
+          child: FutureBuilder<NotePage>(
+            key: ValueKey(widget.vaultId),
             future: data,
             builder: (ctx, s) {
               if (s.hasError) {
@@ -537,8 +550,8 @@ class _LibraryState extends ConsumerState<LibraryPage> {
               if (!s.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final rows = s.requireData;
-              if (rows.isEmpty) {
+              final page = s.requireData;
+              if (page.rows.isEmpty) {
                 final emptyLibrary =
                     !favorites && !trash && appliedQuery.isEmpty && !filtered;
                 return Center(
@@ -581,7 +594,7 @@ class _LibraryState extends ConsumerState<LibraryPage> {
               }
               return IgnorePointer(
                 ignoring: s.connectionState != ConnectionState.done,
-                child: notes(rows, l),
+                child: notes(page, l),
               );
             },
           ),
@@ -590,8 +603,9 @@ class _LibraryState extends ConsumerState<LibraryPage> {
     );
   }
 
-  Widget notes(List<db.Row> rows, AppLocalizations l) {
-    final count = rows.length.clamp(0, limit);
+  Widget notes(NotePage page, AppLocalizations l) {
+    final rows = page.rows;
+    final count = rows.length;
     return LayoutBuilder(
       builder: (context, box) {
         final columns =
@@ -617,13 +631,10 @@ class _LibraryState extends ConsumerState<LibraryPage> {
                 ],
               ),
             ),
-            if (rows.length > limit)
+            if (page.hasMore)
               SliverToBoxAdapter(
                 child: TextButton(
-                  onPressed: () {
-                    limit += 50;
-                    refresh(reset: false);
-                  },
+                  onPressed: () => loadMore(page),
                   child: Text(l.kbMore),
                 ),
               ),
@@ -645,13 +656,13 @@ class _LibraryState extends ConsumerState<LibraryPage> {
             NoteDetail(store: widget.store, vaultId: widget.vaultId, id: id),
       ),
     );
-    if (mounted) refresh(reset: false);
+    // 内容变化由 libraryRevisionProvider 通知；单纯阅读后保留已加载的页。
   }
 
   static final image = RegExp(r'!\[[^\]]*\]\(attachment:([a-fA-F0-9-]{36})\)');
   Widget card(db.Row n) {
     final id = n['id'] as String;
-    final body = n['body'] as String? ?? '';
+    final body = (n['excerpt'] ?? n['body']) as String? ?? '';
     final cover = image.firstMatch(body)?.group(1);
     final excerpt = body.replaceAll(image, '').trim();
     final updated = DateTime.tryParse(n['updatedAt'] as String? ?? '')
@@ -733,6 +744,10 @@ class _LibraryState extends ConsumerState<LibraryPage> {
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
                             excerpt,
+                            // 读屏浏览卡片时只读简短摘要，详情仍可读完整正文。
+                            semanticsLabel: excerpt.length > 60
+                                ? '${excerpt.characters.take(60)}…'
+                                : null,
                             maxLines: 4,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium?.copyWith(
